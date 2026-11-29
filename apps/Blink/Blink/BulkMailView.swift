@@ -16,7 +16,7 @@ struct BulkMailView: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                Button("Inbox", systemImage: "chevron.left", action: back).buttonStyle(.borderless)
+                Button("Mail", systemImage: "chevron.left", action: back).buttonStyle(.borderless)
                 HStack {
                     Text("Bulk Mail").font(.system(.title, design: .rounded, weight: .bold)).accessibilityAddTraits(.isHeader)
                     Spacer()
@@ -330,7 +330,7 @@ private struct NewCampaignSheet: View {
     }
 }
 
-/// One bulk mail: the steps along the top, the people on the left, the selected person's mail on the right.
+/// One bulk mail: what to do now along the top, everyone's mail on the left (ticked ones go out), the picked mail on the right.
 private struct CampaignView: View {
     @Environment(AppModel.self) private var model
     let campaign: MailCampaign
@@ -343,6 +343,7 @@ private struct CampaignView: View {
     @State private var confirmSend = false
 
     private var people: [MailRecipient] { model.bulkRecipients[campaign.id] ?? [] }
+    private var sending: Bool { [.sending, .paused].contains(model.campaigns.first { $0.id == campaign.id }?.status) }
 
     var body: some View {
         let people = people
@@ -371,7 +372,7 @@ private struct CampaignView: View {
             HStack(spacing: 0) {
                 List(selection: $picked) {
                     ForEach(ordered(people)) { person in
-                        PersonRow(person: person, warned: !(warnings[person.id] ?? []).isEmpty).tag(person.id)
+                        PersonRow(person: person, warned: !(warnings[person.id] ?? []).isEmpty, sending: sending).tag(person.id)
                             .contextMenu {
                                 Button("Remove from This Bulk Mail", systemImage: "person.badge.minus") { Task { await model.remove(person) } }
                                 Button("Never Mail in Bulk Again", systemImage: "hand.raised") { Task { await model.remove(person, forever: true) } }
@@ -391,9 +392,6 @@ private struct CampaignView: View {
                 }
             }
             .background(.background.secondary, in: .rect(cornerRadius: 10))
-            Label("Blink sends slowly so your account stays in good standing: one mail every 5 minutes, 8:00–20:00, up to the daily limit, and it pauses if your mail provider objects.",
-                  systemImage: "info.circle")
-                .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)
         .task {
@@ -426,80 +424,47 @@ private struct CampaignView: View {
         }
     }
 
-    /// Where this bulk mail is (1 Write → 2 Check → 3 Send), one sentence on what to do now, and the one button for it.
+    /// One line on where this bulk mail is, and the button for what's next. Written mails count as going out unless
+    /// unticked in the list, so there's no separate approve step.
     @ViewBuilder
     private func steps(fresh: [MailRecipient], written: [MailRecipient], approved: [MailRecipient]) -> some View {
         let live = model.campaigns.first { $0.id == campaign.id } ?? campaign
-        // Finished: everyone is in Drafts, sent, skipped or replied, so nothing's left to write, check or send.
-        let finished = !people.isEmpty && fresh.isEmpty && written.isEmpty && approved.isEmpty
-        let stage = finished || live.status == .sending || live.status == .paused || (!approved.isEmpty && written.isEmpty && fresh.isEmpty) ? 3
-            : !written.isEmpty || !approved.isEmpty ? 2 : 1
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                ForEach(Array(["Write", "Check", "Send"].enumerated()), id: \.offset) { i, name in
-                    HStack(spacing: 6) {
-                        Text("\(i + 1)").font(.caption.weight(.bold)).frame(width: 20, height: 20)
-                            .background(i + 1 <= stage ? Color.accentColor : Color.secondary.opacity(0.25), in: .circle)
-                            .foregroundStyle(i + 1 <= stage ? .white : .secondary)
-                        Text(name).font(.callout.weight(i + 1 == stage ? .semibold : .regular)).foregroundStyle(i + 1 == stage ? .primary : .secondary)
-                    }
-                    if i < 2 { Rectangle().fill(Color.secondary.opacity(0.25)).frame(width: 28, height: 1) }
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Step \(stage) of 3: \(["Write", "Check", "Send"][stage - 1])")
-            HStack(spacing: 10) {
-                if let working = model.bulkWorking {
-                    ProgressView().controlSize(.small)
-                    Text(working == "Writing…" ? "Blink is writing your mails. They appear on the left as they're done." : working).foregroundStyle(.secondary)
-                } else if live.status == .sending || live.status == .paused {
-                    sendingStatus(live)
-                } else if finished {
-                    let drafts = people.filter { $0.status == .inDrafts }.count, sent = people.filter { $0.status == .sent || $0.status == .replied }.count
-                    Label([drafts > 0 ? "\(drafts) in Drafts" : nil, sent > 0 ? "\(sent) sent" : nil].compactMap { $0 }.joined(separator: " · ").isEmpty
-                          ? "All done" : "All done · " + [drafts > 0 ? "\(drafts) in Drafts" : nil, sent > 0 ? "\(sent) sent" : nil].compactMap { $0 }.joined(separator: " · "),
-                          systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    Spacer()
-                    Button("Add More People…") { adding = true }
-                } else if people.isEmpty {
-                    Text("Add the people you want to write to.").foregroundStyle(.secondary)
-                    Button("Add Contacts…") { adding = true }.buttonStyle(.borderedProminent)
-                } else if written.isEmpty && approved.isEmpty {
-                    Text("Nothing written yet.").foregroundStyle(.secondary)
-                    Button(fresh.count > 5 ? "Write 3 Samples" : fresh.count == 1 ? "Write the Mail" : fresh.count == 2 ? "Write Both" : "Write All \(fresh.count)") {
-                        Task { await model.writeMails(fresh.count <= 5 ? fresh.map(\.id) : fresh.prefix(3).map(\.id), in: campaign) }
-                    }
+        let ready = written + approved
+        let finished = !people.isEmpty && fresh.isEmpty && ready.isEmpty
+        HStack(spacing: 10) {
+            if let working = model.bulkWorking {
+                ProgressView().controlSize(.small)
+                Text(working == "Writing…" ? "Blink is writing your mails. They appear on the left as they're done." : working).foregroundStyle(.secondary)
+            } else if live.status == .sending || live.status == .paused {
+                sendingStatus(live)
+            } else if finished {
+                let drafts = people.filter { $0.status == .inDrafts }.count, sent = people.filter { $0.status == .sent || $0.status == .replied }.count
+                let done = [drafts > 0 ? "\(drafts) in Drafts" : nil, sent > 0 ? "\(sent) sent" : nil].compactMap { $0 }.joined(separator: " · ")
+                Label(done.isEmpty ? "All done" : "All done · " + done, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Spacer()
+                Button("Add More People…") { adding = true }
+            } else if people.isEmpty {
+                Text("Add the people you want to write to.").foregroundStyle(.secondary)
+                Button("Add Contacts…") { adding = true }.buttonStyle(.borderedProminent)
+            } else if !fresh.isEmpty {
+                Text("\(fresh.count) not written yet.").foregroundStyle(.secondary)
+                Button(fresh.count == 1 ? "Write It" : "Write All \(fresh.count)") { Task { await model.writeMails(fresh.map(\.id), in: campaign) } }
                     .buttonStyle(.borderedProminent)
-                } else if !fresh.isEmpty {
-                    Text("Read the samples on the right. Not quite right? Add a note and rewrite.").foregroundStyle(.secondary).lineLimit(2)
-                    TextField("e.g. shorter, less formal", text: $note).textFieldStyle(.roundedBorder).frame(maxWidth: 220)
-                    Button("Rewrite") { Task { await model.writeMails(written.map(\.id), in: campaign, note: note) } }
-                        .disabled(note.trimmingCharacters(in: .whitespaces).isEmpty)
-                    Button("Looks Good, Write the Other \(fresh.count)") { Task { await model.writeMails(fresh.map(\.id), in: campaign, note: note) } }
-                        .buttonStyle(.borderedProminent)
-                } else if !written.isEmpty {
-                    let warned = written.filter { !(warnings[$0.id] ?? []).isEmpty || $0.flags.contains("mailed_recently") }
-                    Text(warned.isEmpty ? "All \(written.count) mails are written and look fine."
-                         : "\(written.count) mails written. \(warned.count) \(warned.count == 1 ? "has a warning" : "have warnings") (at the top of the list).")
-                        .foregroundStyle(.secondary).lineLimit(2)
-                    Spacer()
-                    if !warned.isEmpty {
-                        Button("Approve Only the \(written.count - warned.count) Without Warnings") {
-                            Task { await model.approveAll(written.filter { w in !warned.contains { $0.id == w.id } }, in: campaign) }
-                        }
-                        .disabled(written.count == warned.count)
-                    }
-                    Button("Approve All \(written.count)") { Task { await model.approveAll(written, in: campaign) } }
-                        .buttonStyle(.borderedProminent)
-                } else {
-                    Text("\(approved.count) \(approved.count == 1 ? "mail is" : "mails are") ready.").foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Save to Drafts", systemImage: "tray.and.arrow.down") { Task { await model.saveBulkDrafts(campaign) } }
-                        .help("Puts them in your Drafts folder, to send yourself from your mail app.")
-                    Button("Send \(approved.count)…", systemImage: "paperplane") { confirmSend = true }
-                        .buttonStyle(.borderedProminent)
-                        .help("Blink sends them for you, slowly, after Touch ID.")
+            } else {
+                let warned = ready.filter { !(warnings[$0.id] ?? []).isEmpty || $0.flags.contains("mailed_recently") }.count
+                Text("\(ready.count) \(ready.count == 1 ? "mail" : "mails") ready" + (warned > 0 ? " · \(warned) with a warning, at the top" : "")
+                     + ". Untick any you don't want.")
+                    .foregroundStyle(.secondary).lineLimit(2)
+                Spacer()
+                Button("Save to Drafts", systemImage: "tray.and.arrow.down") {
+                    Task { await model.approveAll(written, in: campaign); await model.saveBulkDrafts(campaign) }
                 }
+                .help("Puts them in your Drafts folder, to send yourself from your mail app.")
+                Button("Send \(ready.count)…", systemImage: "paperplane") {
+                    Task { await model.approveAll(written, in: campaign); confirmSend = true }
+                }
+                .buttonStyle(.borderedProminent)
+                .help("Blink sends them for you, slowly, after Touch ID.")
             }
         }
     }
@@ -559,11 +524,22 @@ private struct CampaignView: View {
 }
 
 private struct PersonRow: View {
+    @Environment(AppModel.self) private var model
     let person: MailRecipient
     let warned: Bool
+    let sending: Bool
+
+    /// Written mails can be ticked off and back on; ticked ones go out with Send or Save to Drafts.
+    private var tickable: Bool { !sending && [.written, .approved, .skipped].contains(person.status) && !person.body.isEmpty }
 
     var body: some View {
         HStack(spacing: 8) {
+            if tickable {
+                Toggle("Include \(person.name.isEmpty ? person.email : person.name)", isOn: Binding(
+                    get: { person.status != .skipped },
+                    set: { on in var changed = person; changed.status = on ? .written : .skipped; Task { await model.update(changed) } }))
+                    .toggleStyle(.checkbox).labelsHidden()
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(person.name.isEmpty ? person.email : person.name).lineLimit(1)
                 Text(person.subject.isEmpty ? person.email : person.subject).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -572,9 +548,10 @@ private struct PersonRow: View {
             if warned || person.error != nil {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityLabel("Has warnings")
             }
-            Text(Self.status(person.status)).font(.caption2.weight(.semibold)).foregroundStyle(Self.color(person.status))
+            if !tickable || person.status == .skipped {
+                Text(Self.status(person.status)).font(.caption2.weight(.semibold)).foregroundStyle(Self.color(person.status))
+            }
         }
-        .accessibilityElement(children: .combine)
     }
 
     static func status(_ status: MailRecipient.Status) -> String {
@@ -655,9 +632,9 @@ private struct MailEditor: View {
                 } else {
                     if editing && !locked {
                         TextField("Subject", text: $subject).textFieldStyle(.roundedBorder)
-                        TextEditor(text: $text).font(.body).frame(minHeight: 240)
-                            .scrollContentBackground(.hidden).padding(6)
-                            .background(.background, in: .rect(cornerRadius: 8))
+                        TextEditor(text: $text).font(.body).lineSpacing(3).frame(minHeight: 280)
+                            .scrollContentBackground(.hidden).padding(10)
+                            .background(.background, in: .rect(cornerRadius: 10))
                             .accessibilityLabel("Mail text")
                         HStack {
                             Spacer()
@@ -673,15 +650,6 @@ private struct MailEditor: View {
                             TextField("Rewrite note, e.g. warmer, mention their museum project", text: $note).textFieldStyle(.roundedBorder)
                             Button("Rewrite") { Task { await model.writeMails([person.id], in: campaign, note: note); note = "" } }
                                 .disabled(note.trimmingCharacters(in: .whitespaces).isEmpty || model.bulkWorking != nil)
-                        }
-                        HStack {
-                            Button("Skip") { save(.skipped) }
-                            Spacer()
-                            if person.status == .approved {
-                                Button("Unapprove") { save(.written) }
-                            } else {
-                                Button("Approve") { save(.approved) }.buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: .command)
-                            }
                         }
                     } else if signed {
                         HStack {

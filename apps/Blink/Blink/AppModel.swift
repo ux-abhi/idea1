@@ -520,7 +520,7 @@ final class AppModel {
                 // Mail is sent only from the review sheet, which shows the exact recipient and text. A card shows only its
                 // title, which whoever inserted it chose, so it is never approved from here.
                 try await server.setStatus("declined", for: action)
-                announce("Not sent: mail goes out from the Inbox, where you can read the whole message first.", failed: true)
+                announce("Not sent: mail goes out from Mail, where you can read the whole message first.", failed: true)
             case .red where action.kind == "mail.bulk":
                 // A batch is approved only from Bulk Mail's send sheet, which shows how many and how fast.
                 try await server.setStatus("declined", for: action)

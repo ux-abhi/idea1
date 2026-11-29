@@ -1081,7 +1081,7 @@ struct CardSheet: View {
                 ContentUnavailableView("This card is gone", systemImage: "rectangle.slash")
             }
         }
-        .frame(width: 520, height: 560)
+        .frame(minWidth: 560, idealWidth: 660, minHeight: 600, idealHeight: 760)
         .onExitCommand { dismiss() }
     }
 
@@ -1106,20 +1106,28 @@ private struct CardNoteEditor: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("Ask AI to fill this card, like “Write a LinkedIn post about this”", text: $ask)
-                    .textFieldStyle(.roundedBorder)
+        VStack(alignment: .leading, spacing: 12) {
+            // Ask AI gets its own roomy box: a few lines to say what to write, and a clear button to start.
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField("Ask AI to fill this card, like “Write a LinkedIn post about this”", text: $ask, axis: .vertical)
+                    .lineLimit(2...5)
+                    .textFieldStyle(.plain)
+                    .padding(10)
+                    .background(.background.secondary, in: .rect(cornerRadius: 10))
                     .onSubmit { run(.write, ask: ask) }
                     .disabled(working)
                     .accessibilityLabel("Ask AI to fill this card")
+                Button("Write", systemImage: "sparkles") { run(.write, ask: ask) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(working || ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            TextEditor(text: $text).font(.body).frame(minHeight: 100).focused($focused)
+            TextEditor(text: $text).font(.body).lineSpacing(3).frame(minHeight: 200).focused($focused)
                 .scrollContentBackground(.hidden)
+                .padding(8)
+                .background(.background.secondary, in: .rect(cornerRadius: 10))
                 .disabled(working) // typing during the AI call would be replaced by its reply
                 .overlay(alignment: .topLeading) {
-                    if text.isEmpty { Text("Add a note, a link, the next step…").foregroundStyle(.tertiary).padding(.leading, 5).allowsHitTesting(false) }
+                    if text.isEmpty { Text("Add a note, a link, the next step…").foregroundStyle(.tertiary).padding(.leading, 13).padding(.top, 8).allowsHitTesting(false) }
                 }
                 .accessibilityLabel("Note")
             HStack(spacing: 10) {

@@ -12,7 +12,7 @@ struct MainWindow: View {
         var title: String {
             switch self {
             case .today: "Today"
-            case .inbox: "Inbox"
+            case .inbox: "Mail"
             case .calendar: "Calendar"
             case .notes: "Notes"
             case .tasks: "Tasks"

@@ -86,7 +86,7 @@ struct InboxView: View {
                 } label: { Image(systemName: "ellipsis") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .padding(6).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 7))
-                    .accessibilityLabel("Inbox options")
+                    .accessibilityLabel("Mail options")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -127,7 +127,7 @@ struct InboxView: View {
     /// The page's own header: the title and count, then search, the mailbox's bulk mail and the primary action.
     private func header(_ shown: [EmailMessage]) -> some View {
         HStack(spacing: 12) {
-            Text("Inbox").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text("Mail").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
             Text("\(shown.filter(inFilter(.inbox)).count)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
             Spacer()
             // The window toolbar stays the same on every page: items that come and go between pages crash AppKit's toolbar.

@@ -51,7 +51,7 @@ struct ReplyReviewSheet: View {
                         .labelsHidden()
                 }
             }
-            Text(later ? "Touch ID confirms. It goes out at that time; you can cancel it until then in the Inbox."
+            Text(later ? "Touch ID confirms. It goes out at that time; you can cancel it until then in Mail."
                        : "Touch ID confirms. You get about 20 seconds to cancel before it goes.")
                 .font(.callout).foregroundStyle(.secondary)
             if let problem, !problem.isEmpty {
