@@ -1108,12 +1108,14 @@ private struct CardNoteEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             // Ask AI gets its own roomy box: a few lines to say what to write, and a clear button to start.
-            HStack(alignment: .bottom, spacing: 8) {
-                TextField("Ask AI to fill this card, like “Write a LinkedIn post about this”", text: $ask, axis: .vertical)
-                    .lineLimit(2...5)
+            // One box: the ask uses the full width, grey hint text, and Write sits inside at the end.
+            HStack(alignment: .center, spacing: 8) {
+                TextField("Ask AI to fill this card", text: $ask,
+                          prompt: Text("Ask AI to fill this card, like “Write a LinkedIn post about this”").foregroundStyle(.tertiary),
+                          axis: .vertical)
+                    .lineLimit(1...5)
                     .textFieldStyle(.plain)
-                    .padding(10)
-                    .background(.background.secondary, in: .rect(cornerRadius: 10))
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .onSubmit { run(.write, ask: ask) }
                     .disabled(working)
                     .accessibilityLabel("Ask AI to fill this card")
@@ -1121,6 +1123,8 @@ private struct CardNoteEditor: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(working || ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
+            .background(.background.secondary, in: .rect(cornerRadius: 10))
             TextEditor(text: $text).font(.body).lineSpacing(3).frame(minHeight: 200).focused($focused)
                 .scrollContentBackground(.hidden)
                 .padding(8)
