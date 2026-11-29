@@ -74,6 +74,7 @@ struct MainWindow: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        @Bindable var model = model
         // Blink's own sidebar button: the automatic one is re-inserted as a duplicate when this view is rebuilt in the
         // same window (after onboarding or signing back in), which crashes AppKit's toolbar.
         NavigationSplitView(columnVisibility: $columns) {
@@ -103,11 +104,15 @@ struct MainWindow: View {
             .sheet(isPresented: $newSpace) {
                 NewSpaceSheet { page = .space($0) }
             }
+            .sheet(isPresented: $model.settingsInWindow) {
+                SettingsRoot()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { model.settingsInWindow = false } } }
+            }
             .navigationSplitViewColumnWidth(min: 210, ideal: 230)
             .toolbar(removing: .sidebarToggle)
             // Settings in plain sight, not only behind ⌘,.
             .safeAreaInset(edge: .bottom) {
-                SettingsLink { Label("Settings", systemImage: "gearshape") }
+                Button("Settings", systemImage: "gearshape") { model.openSettings() }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

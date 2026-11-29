@@ -97,6 +97,9 @@ final class AppModel {
 
     /// Opens Settings from anywhere (the notch, a prompt), captured from the window's scene; works with it closed too.
     var settingsOpener: (() -> Void)?
+    /// Settings shown as a sheet in the Blink window: a separate Settings window jumps to another desktop when the
+    /// window is full screen.
+    var settingsInWindow = false
     /// Opens a new Blink window when the last one was closed (SwiftUI's openWindow, captured by RootView).
     var windowOpener: (() -> Void)?
     /// The notch's own actions, for the tour's Try It buttons (set when the notch starts).
@@ -198,6 +201,8 @@ final class AppModel {
         if let tab { UserDefaults.standard.set(tab, forKey: "settings.tab") }
         #if os(macOS)
         showWindow()
+        // The sheet lives on the main window, which shows only when unlocked and set up; otherwise the Settings window.
+        if !locked, screen == .home, UserDefaults.standard.bool(forKey: "onboarding.done") { settingsInWindow = true; return }
         #endif
         settingsOpener?()
     }

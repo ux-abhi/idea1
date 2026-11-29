@@ -15,6 +15,9 @@ struct BlinkApp: App {
         WindowGroup(id: "main") {
             RootView()
                 .environment(model)
+                #if os(macOS)
+                .environment(appDelegate.clipboard) // Settings opens as a sheet in this window and needs it
+                #endif
                 .onChange(of: scenePhase, initial: true) { _, phase in model.scenePhaseChanged(phase) }
                 .task {
                     #if os(macOS)
@@ -27,7 +30,11 @@ struct BlinkApp: App {
         // blink://signin goes to the app delegate; no scene opens a window for a link (each would stack another copy).
         .handlesExternalEvents(matching: [])
         .defaultSize(width: 1120, height: 700) // sidebar, Inbox list, a readable mail and the Blink panel side by side
-        .commands { HelpCommands() }
+        .commands {
+            HelpCommands()
+            // ⌘, opens Settings in the Blink window (a sheet), so a full-screen window stays put.
+            CommandGroup(replacing: .appSettings) { Button("Settings…") { model.openSettings() }.keyboardShortcut(",") }
+        }
         #endif
 
         #if os(macOS)
@@ -194,7 +201,7 @@ struct MenuBarContent: View {
         Button("Open Blink") {
             model.showWindow()
         }
-        SettingsLink { Text("Settings…") }
+        Button("Settings…") { model.openSettings() }
             .keyboardShortcut(",")
         Divider()
         Button("Quit Blink") { NSApp.terminate(nil) }
