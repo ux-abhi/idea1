@@ -8,7 +8,21 @@ import SwiftUI
 /// Models & cost, Connections, Automatic rules and Data arrive with the features they control.
 struct SettingsRoot: View {
     /// The tabs, by key, so a prompt elsewhere ("Add a key") can open the right one.
-    enum Section: String { case general, shortcuts, usage, connections, privacy, server, devices }
+    enum Section: String, CaseIterable {
+        case general, shortcuts, usage, connections, privacy, server, devices
+        var title: String { self == .usage ? "AI" : rawValue.capitalized }
+        var icon: String {
+            switch self {
+            case .general: "gearshape"
+            case .shortcuts: "command"
+            case .usage: "sparkles"
+            case .connections: "key"
+            case .privacy: "lock.shield"
+            case .server: "server.rack"
+            case .devices: "laptopcomputer.and.iphone"
+            }
+        }
+    }
 
     @Environment(AppModel.self) private var model
     @AppStorage("settings.tab") private var tab: Section = .general
@@ -18,29 +32,53 @@ struct SettingsRoot: View {
             if model.locked {
                 LockView()
             } else if model.screen == .home {
-                TabView(selection: $tab) {
-                    Tab("General", systemImage: "gearshape", value: .general) {
+                // The macOS Settings look (an icon over each name), drawn here: in the window's sheet TabView squeezes its
+                // tabs to "G…" "S…".
+                VStack(spacing: 0) {
+                    HStack(spacing: 2) {
+                        ForEach(Section.allCases, id: \.self) { section in
+                            Button { tab = section } label: {
+                                VStack(spacing: 3) {
+                                    Image(systemName: section.icon).font(.title2).frame(height: 24)
+                                    Text(section.title).font(.caption)
+                                }
+                                .frame(minWidth: 64).padding(.vertical, 6).padding(.horizontal, 4)
+                                .foregroundStyle(tab == section ? Color.accentColor : .secondary)
+                                .background(tab == section ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: 8))
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(tab == section ? .isSelected : [])
+                        }
+                    }
+                    .padding(4)
+                    .glassEffect(.regular, in: .rect(cornerRadius: Tokens.Radius.tile)) // the toolbar glass of macOS Settings
+                    .padding(.vertical, 8)
+                    Divider()
+                    switch tab {
+                    case .general:
                         Form {
                             DaySettings()
                             NotchSettings()
                             CalendarSettings()
                         }
                         .formStyle(.grouped)
+                    case .shortcuts: ShortcutSettings()
+                    case .usage: UsageSettings()
+                    case .connections: ConnectionsSettings()
+                    case .privacy: PrivacySettings()
+                    case .server: ServerSettings()
+                    case .devices: DevicesSettings()
                     }
-                    Tab("Shortcuts", systemImage: "command", value: .shortcuts) { ShortcutSettings() }
-                    Tab("AI", systemImage: "sparkles", value: .usage) { UsageSettings() }
-                    Tab("Connections", systemImage: "key", value: .connections) { ConnectionsSettings() }
-                    Tab("Privacy", systemImage: "lock.shield", value: .privacy) { PrivacySettings() }
-                    Tab("Server", systemImage: "server.rack", value: .server) { ServerSettings() }
-                    Tab("Devices", systemImage: "laptopcomputer.and.iphone", value: .devices) { DevicesSettings() }
                 }
+                .frame(maxHeight: .infinity, alignment: .top)
             } else {
                 ContentUnavailableView(model.server == nil ? "Connect your server first" : "Sign in to see Settings", systemImage: "server.rack",
                                        description: Text(model.server == nil ? "Settings appear once Blink is connected to your server and you're signed in."
                                                                              : "Open Blink and sign in to your server; your settings are kept there."))
             }
         }
-        .frame(width: 680, height: 560)
+        .frame(minWidth: 480, idealWidth: 680, minHeight: 400, idealHeight: 560)
     }
 }
 

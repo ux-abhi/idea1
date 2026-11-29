@@ -63,6 +63,7 @@ struct MainWindow: View {
     @State private var newSpace = false
     @AppStorage("blinkPanel") private var showPanel = true
     @State private var searching = false
+    @State private var windowSize = CGSize(width: 1120, height: 700)
     // Sidebar groups fold; each remembers whether it's open.
     @AppStorage("sidebar.open.main") private var mainOpen = true
     @AppStorage("sidebar.open.spaces") private var spacesOpen = true
@@ -105,7 +106,9 @@ struct MainWindow: View {
                 NewSpaceSheet { page = .space($0) }
             }
             .sheet(isPresented: $model.settingsInWindow) {
+                // Never bigger than the window it sits on.
                 SettingsRoot()
+                    .frame(width: min(720, max(480, windowSize.width - 40)), height: min(600, max(400, windowSize.height - 100)))
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { model.settingsInWindow = false } } }
             }
             .navigationSplitViewColumnWidth(min: 210, ideal: 230)
@@ -162,6 +165,7 @@ struct MainWindow: View {
                 }
         }
         .overlay(alignment: .bottom) { UndoToast() }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
         .task { if !tourDone { openWindow(id: "tour") } }
         .background { pageShortcuts }
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : Tokens.Motion.content.animation, value: model.undoChip?.id)
