@@ -44,15 +44,13 @@ struct SettingsRoot: View {
                                 }
                                 .frame(minWidth: 64).padding(.vertical, 6).padding(.horizontal, 4)
                                 .foregroundStyle(tab == section ? Color.accentColor : .secondary)
-                                .background(tab == section ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: 8))
+                                .glassEffect(tab == section ? .regular : .identity, in: .rect(cornerRadius: 10)) // glass on the picked tab only
                                 .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(tab == section ? .isSelected : [])
                         }
                     }
-                    .padding(4)
-                    .glassEffect(.regular, in: .rect(cornerRadius: Tokens.Radius.tile)) // the toolbar glass of macOS Settings
                     .padding(.vertical, 8)
                     Divider()
                     switch tab {
