@@ -57,7 +57,7 @@ struct TableBlock: View {
             }
         }
         .sheet(isPresented: Binding(get: { openRow != nil }, set: { if !$0 { openRow = nil } })) {
-            if let openRow { CardSheet(block: current, rowID: openRow, editOptions: { editingOptions = $0 }) }
+            if let openRow { CardSheet(block: current, rowID: openRow) }
         }
         .sheet(item: $editingOptions) { column in OptionsEditor(block: current, column: column) }
         .sheet(isPresented: $askingAI) { AskTableSheet(columns: columns, initial: aiText, apply: apply) }
@@ -395,7 +395,10 @@ private struct ColumnHeader: View {
     let block: SpaceBlock
     let column: SpaceColumn
     let editOptions: (SpaceColumn) -> Void
+    /// In a card: the label beside each value, in body text; no width (that's for table columns).
+    var inCard = false
     @State private var name = ""
+    @FocusState private var naming: Bool
 
     var body: some View {
         HStack(spacing: 6) {
@@ -403,10 +406,14 @@ private struct ColumnHeader: View {
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .help("\(column.kind.title): click to change")
                 .accessibilityLabel("\(column.name) property options")
-            TextField("Property", text: $name).textFieldStyle(.plain).font(.callout).foregroundStyle(.secondary)
+            TextField("Property", text: $name).textFieldStyle(.plain).font(inCard ? .body : .callout).foregroundStyle(inCard ? .primary : .secondary)
+                .labelsHidden() // in a card's Form the field's title would show as "Property" before every name
+                .focused($naming)
                 .onSubmit(save).onAppear { name = column.name }.accessibilityLabel("Property name")
+                .onChange(of: naming) { if !naming { save() } } // clicking away keeps the new name too
+                .onChange(of: column.name) { name = column.name }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, inCard ? 0 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
         .contextMenu { actions } // right-click anywhere on the header, not only its small icon
@@ -418,8 +425,11 @@ private struct ColumnHeader: View {
             ForEach(SpaceColumn.Kind.allCases, id: \.self) { Label($0.title, systemImage: TableBlock.symbol($0)).tag($0) }
         }
         if column.kind == .category { Button("Edit Options…", systemImage: "list.bullet") { editOptions(column) } }
+        Button("Rename", systemImage: "pencil") { naming = true }
+        if !inCard {
         Picker("Width", selection: Binding(get: { column.width ?? 180 }, set: { w in change { $0.width = w == 180 ? nil : w } })) {
             ForEach(SpaceColumn.widths, id: \.value) { Text($0.name).tag($0.value) }
+        }
         }
         Divider()
         Button("Delete Property “\(column.name)”", systemImage: "trash", role: .destructive) { deleteColumn() }
@@ -1024,7 +1034,9 @@ struct CardSheet: View {
     @Environment(\.dismiss) private var dismiss
     let block: SpaceBlock
     let rowID: String
-    let editOptions: (SpaceColumn) -> Void
+    /// The card opens its own options editor, so it works from the canvas too.
+    @State private var editingOptions: SpaceColumn?
+    private var editOptions: (SpaceColumn) -> Void { { editingOptions = $0 } }
 
     var body: some View {
         let columns = block.data.columns ?? []
@@ -1040,7 +1052,8 @@ struct CardSheet: View {
                             LabeledContent {
                                 CellEditor(row: row, column: column, editOptions: editOptions, large: true)
                             } label: {
-                                Label(column.name, systemImage: TableBlock.symbol(column.kind))
+                                // Like Notion: rename in place, and the icon changes the type, options or deletes it.
+                                ColumnHeader(block: block, column: column, editOptions: editOptions, inCard: true).frame(minWidth: 140)
                             }
                         }
                         Menu {
@@ -1083,6 +1096,7 @@ struct CardSheet: View {
         }
         .frame(minWidth: 560, idealWidth: 660, minHeight: 600, idealHeight: 760)
         .onExitCommand { dismiss() }
+        .sheet(item: $editingOptions) { column in OptionsEditor(block: block, column: column) }
     }
 
     private func setRepeat(_ value: String, on row: SpaceRow) {

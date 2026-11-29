@@ -387,7 +387,7 @@ private struct SpaceCanvasView: View {
         }
         .sheet(item: $openingRow) { opened in
             if let block = model.spaceBlocks[space.id]?.first(where: { $0.id == opened.blockID }) {
-                CardSheet(block: block, rowID: opened.rowID, editOptions: { _ in })
+                CardSheet(block: block, rowID: opened.rowID)
             }
         }
         .fileImporter(isPresented: $pickingImage, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
