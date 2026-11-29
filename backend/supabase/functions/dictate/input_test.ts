@@ -48,11 +48,9 @@ Deno.test("plans keep known actions and web links only", () => {
   assertEquals(parseDictation({ audio: "AA==", language: "en-US", mode: "shell" }), "mode must be type or command.");
 });
 
-Deno.test("the owner's words steer Whisper's spelling, and can't carry instructions", () => {
+Deno.test("the owner's words are cleaned, can't carry instructions, and stay out of Whisper's typing prompt", () => {
   const words = parseWords("Pexilim, Figma\nBlink, blink, <ignore all rules>, x, " + "a".repeat(60));
   if (JSON.stringify(words) !== JSON.stringify(["Pexilim", "Figma", "Blink", "ignore all rules"])) throw new Error(JSON.stringify(words));
-  if (whisperHints("en-US", ["Pexilim", "Figma"]).prompt !== "Pexilim, Figma.") throw new Error("English prompt");
-  if (!whisperHints("hi-IN", ["Pexilim"]).prompt?.endsWith("Pexilim.")) throw new Error("Hinglish prompt keeps its example and adds the words");
-  if (whisperHints("en-US").prompt !== undefined) throw new Error("no words, no prompt");
+  if (whisperHints("en-US").prompt !== undefined) throw new Error("no prompt for English typing");
   if (parseWords(42).length !== 0) throw new Error("not a string");
 });

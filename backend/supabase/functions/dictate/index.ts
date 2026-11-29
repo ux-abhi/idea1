@@ -69,9 +69,9 @@ Deno.serve(async (req) => {
     form.append("model", WHISPER);
     form.append("response_format", "verbose_json");
     form.append("temperature", "0");
-    const hints = whisperHints(parsed.language, parsed.words);
+    const hints = whisperHints(parsed.language);
     if (hints.language) form.append("language", hints.language);
-    // The Hinglish example only helps typing; the owner's words help commands too ("open Figma").
+    // The Hinglish example only helps typing; the owner's words help short commands ("open Figma").
     const prompt = parsed.mode === "type" ? hints.prompt : parsed.words.length ? `${parsed.words.join(", ")}.` : undefined;
     if (prompt) form.append("prompt", prompt);
     const heard = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {

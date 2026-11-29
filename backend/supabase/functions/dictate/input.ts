@@ -45,18 +45,18 @@ export function pickLanguage(tag: string): Language {
 
 /** What Whisper is told. Hindi and Indian English are spoken mixed (Hinglish): no fixed language, and a prompt in
  *  Roman letters, which steers Whisper to write Hindi words the way people type them instead of in Devanagari. */
-export function whisperHints(language: Language, words: string[] = []): { language?: string; prompt?: string } {
-  // Whisper reads its prompt as text said just before, so the owner's words in it come out spelled their way.
-  const vocabulary = words.length ? `${words.join(", ")}.` : "";
-  const join = (...parts: string[]) => parts.filter(Boolean).join(" ") || undefined;
+/** Typing hints for Whisper. The owner's words stay out of the prompt: Whisper reads it as text said just before and
+ *  at times types it again at the end (a Space named "@name social" showed up after dictation). The cleanup step fixes
+ *  their spelling instead. */
+export function whisperHints(language: Language): { language?: string; prompt?: string } {
   switch (language) {
     case "hi-IN":
     case "en-IN":
-      return { prompt: join("Haan, kal ki meeting ke baad main deck bhej dunga. Let's finalise the plan, theek hai?", vocabulary) };
+      return { prompt: "Haan, kal ki meeting ke baad main deck bhej dunga. Let's finalise the plan, theek hai?" };
     case "de-DE":
-      return { language: "de", prompt: join(vocabulary) };
+      return { language: "de" };
     default:
-      return { language: "en", prompt: join(vocabulary) };
+      return { language: "en" };
   }
 }
 
