@@ -482,7 +482,9 @@ struct NotesView: View {
     @AppStorage("notes.space") private var spaceFilter = "all"
 
     var body: some View {
-        Group {
+        // A ZStack, not a Group: a Group hands onDisappear to each branch, so opening a new note fired "leaving Notes"
+        // and threw the blank note away at once.
+        ZStack {
             if let id = selection, let note = model.notes.first(where: { $0.id == id }) {
                 VStack(spacing: 0) {
                     HStack {
