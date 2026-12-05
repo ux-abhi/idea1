@@ -3277,6 +3277,24 @@ final class AppModel {
         await update(changed)
     }
 
+    /// A property's new type, with its cells rewritten to match (see SpaceTable.converting): cells first, so a card never
+    /// shows an option id as text.
+    func changeKind(of column: SpaceColumn, to kind: SpaceColumn.Kind, in block: SpaceBlock) async {
+        guard let server else { return }
+        let current = spaceBlocks[block.spaceID]?.first { $0.id == block.id } ?? block
+        let (changed, rows) = SpaceTable.converting(column, to: kind, rows: tableRows[block.id] ?? [])
+        if !rows.isEmpty {
+            let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+            tableRows[block.id] = tableRows[block.id]?.map { byID[$0.id] ?? $0 }
+            do { try await server.save(rows) } catch {
+                saveProblem = "Couldn't change the type. Check your connection."
+                await loadRows(current)
+                return
+            }
+        }
+        await setColumns((current.data.columns ?? []).map { $0.id == column.id ? changed : $0 }, of: current)
+    }
+
     /// A request from the page's AI bar for one table: open its AI preview with this ask, or (`paste`) turn this text
     /// into rows. The table that matches `blockID` picks it up.
     struct TableAIRequest: Equatable {

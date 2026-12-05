@@ -39,7 +39,7 @@ struct SettingsRoot: View {
                         ForEach(Section.allCases, id: \.self) { section in
                             Button { tab = section } label: {
                                 VStack(spacing: 3) {
-                                    Image(systemName: section.icon).font(.title2).frame(height: 24)
+                                    Image(systemName: section.icon).font(.title2).frame(height: 24).accessibilityHidden(true) // VoiceOver reads the name, not "gear"
                                     Text(section.title).font(.caption)
                                 }
                                 .frame(minWidth: 64).padding(.vertical, 6).padding(.horizontal, 4)

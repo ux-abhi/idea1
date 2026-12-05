@@ -421,7 +421,7 @@ private struct ColumnHeader: View {
 
     @ViewBuilder
     private var actions: some View {
-        Picker("Type", selection: Binding(get: { column.kind }, set: { kind in change { $0.kind = kind; if kind == .category, $0.options == nil { $0.options = [] } } })) {
+        Picker("Type", selection: Binding(get: { column.kind }, set: { kind in Task { await model.changeKind(of: column, to: kind, in: block) } })) {
             ForEach(SpaceColumn.Kind.allCases, id: \.self) { Label($0.title, systemImage: TableBlock.symbol($0)).tag($0) }
         }
         if column.kind == .category { Button("Edit Options…", systemImage: "list.bullet") { editOptions(column) } }

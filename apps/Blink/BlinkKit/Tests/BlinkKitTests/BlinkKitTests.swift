@@ -1709,3 +1709,27 @@ extension Tokens {
     #expect(!note.isEmpty && note.count < 3000 && size <= 7600)
     #expect(SpaceTable.fitNote("Shipped.", with: cells) == "Shipped.")
 }
+
+@Test func changingAPropertyTypeKeepsWhatCardsSay() {
+    let drafted = SpaceOption(name: "Drafted", color: "blue"), posted = SpaceOption(name: "Posted", color: "green")
+    let status = SpaceColumn(name: "Status", kind: .category, options: [drafted, posted])
+    let rows = [
+        SpaceRow(blockID: "t", position: 1, cells: [status.id: drafted.id]),
+        SpaceRow(blockID: "t", position: 2, cells: [:]),
+    ]
+    // Category → Text: the option's name, not its id.
+    let toText = SpaceTable.converting(status, to: .text, rows: rows)
+    #expect(toText.column.kind == .text)
+    #expect(toText.rows.map { $0.cells[status.id] } == ["Drafted"])
+    // Text → Category: each distinct value becomes an option, and the cell points at it.
+    let typed = SpaceColumn(name: "Stage", kind: .text)
+    let back = SpaceTable.converting(typed, to: .category, rows: [
+        SpaceRow(blockID: "t", position: 1, cells: [typed.id: "Idea"]),
+        SpaceRow(blockID: "t", position: 2, cells: [typed.id: "Idea "]),
+        SpaceRow(blockID: "t", position: 3, cells: [typed.id: "Shot"]),
+    ])
+    #expect(back.column.options?.map(\.name) == ["Idea", "Shot"])
+    #expect(back.rows.map { $0.cells[typed.id] } == [back.column.options![0].id, back.column.options![0].id, back.column.options![1].id])
+    // Text → Date changes no cells.
+    #expect(SpaceTable.converting(typed, to: .date, rows: rows).rows.isEmpty)
+}
