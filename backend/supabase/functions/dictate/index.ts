@@ -4,7 +4,7 @@
 // Usage: Claude, OpenRouter, Groq or their own AI) either tidies the text to type, or turns a command into actions.
 // The recording goes to Groq and isn't kept here.
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
-import { type Action, CLEANUP, COMMAND, firstVideo, parseDictation, parsePlan, whisperHints } from "./input.ts";
+import { type Action, CLEANUP, COMMAND, firstVideo, keepCleanup, parseDictation, parsePlan, whisperHints } from "./input.ts";
 import { assistantName, capProblem, FREE_MODELS, lastMonth, pickModel } from "../_shared/models.ts";
 import { ownsServer } from "../_shared/owner.ts";
 import { secret } from "../_shared/secrets.ts";
@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
       spent = reply;
       const cleaned = reply.text.replaceAll("\\u003c", "<").trim();
       if (cleaned === "EMPTY") text = "";
-      else if (cleaned) text = cleaned;
+      else if (cleaned) text = keepCleanup(raw, cleaned);
     }
   } catch (error) {
     console.error("voice", error instanceof Error ? error.message : error);

@@ -2390,7 +2390,8 @@ final class AppModel {
     /// and their Spaces' names.
     var dictationWords: String {
         let own = UserDefaults.standard.string(forKey: "dictation.words") ?? ""
-        return ([own, AssistantName.current, "Blink"] + spaces.prefix(15).map(\.title)).filter { !$0.isEmpty }.joined(separator: ", ")
+        // Not Space titles: names like "@name social" aren't said aloud, and the tidy-up would tack them onto dictation.
+        return [own, AssistantName.current, "Blink"].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// Renames the assistant everywhere: the app's labels at once, and the server (chat and voice commands use it).

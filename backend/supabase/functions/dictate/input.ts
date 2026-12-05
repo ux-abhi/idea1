@@ -60,6 +60,13 @@ export function whisperHints(language: Language): { language?: string; prompt?: 
   }
 }
 
+/** The tidied text, unless the tidy-up added words: it may only drop fillers and fix spelling, so a reply longer than
+ *  what was heard (a name from <words> tacked on, like "uxabhi @blink") falls back to the words as heard. */
+export function keepCleanup(raw: string, cleaned: string): string {
+  const count = (s: string) => s.split(/\s+/).filter(Boolean).length;
+  return count(cleaned) > count(raw) + 1 ? raw : cleaned;
+}
+
 export const CLEANUP = `You clean up dictation. You get raw speech-to-text inside <text> and return the text ready to be typed.
 - Remove filler words (um, uh, like, you know, matlab, haan haan) unless they carry meaning.
 - Fix spelling, grammar and punctuation. Keep the speaker's words, tone and meaning; never add content.
