@@ -1730,6 +1730,11 @@ extension Tokens {
     ])
     #expect(back.column.options?.map(\.name) == ["Idea", "Shot"])
     #expect(back.rows.map { $0.cells[typed.id] } == [back.column.options![0].id, back.column.options![0].id, back.column.options![1].id])
+    // Past 30 values: the rest are counted, not silently lost.
+    let many = (1...32).map { SpaceRow(blockID: "t", position: Double($0), cells: [typed.id: "v\($0)"]) }
+    #expect(SpaceTable.converting(typed, to: .category, rows: many).dropped == 2)
+    // A Category shows a cell holding an option's name too (a type change that saved only the cells).
+    #expect(SpaceTable.display(SpaceRow(blockID: "t", position: 1, cells: [status.id: "Posted"]), status) == "Posted")
     // Text → Date changes no cells.
     #expect(SpaceTable.converting(typed, to: .date, rows: rows).rows.isEmpty)
 }

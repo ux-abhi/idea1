@@ -59,4 +59,7 @@ Deno.test("the tidy-up can drop and fix words but never add them", () => {
   if (keepCleanup("um send the deck to pixel him", "Send the deck to Pexilim.") !== "Send the deck to Pexilim.") throw new Error("fixes kept");
   if (keepCleanup("send the deck", "Send the deck. uxabhi @blink") !== "send the deck") throw new Error("added words dropped");
   if (keepCleanup("theek hai", "Theek hai.") !== "Theek hai.") throw new Error("same length kept");
+  const long = "note ".repeat(40) + "we are gonna ship and gonna test"; // 47 words, 2 "gonna"
+  const fixed = long.replaceAll("gonna", "going to");
+  if (keepCleanup(long, fixed) !== fixed) throw new Error("a long text keeps its fixes despite a couple of expansions");
 });

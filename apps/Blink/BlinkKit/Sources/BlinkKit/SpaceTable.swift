@@ -189,26 +189,32 @@ public enum SpaceTable {
     /// A column given a new type, and the rows whose cells must change with it. A Category cell holds an option's id,
     /// so leaving Category writes the option's name into each cell (else Text would show "a1b2c3d4"), and becoming a
     /// Category turns the distinct values into options (up to 30), so nothing typed is lost.
-    public static func converting(_ column: SpaceColumn, to kind: SpaceColumn.Kind, rows: [SpaceRow]) -> (column: SpaceColumn, rows: [SpaceRow]) {
+    public static func converting(_ column: SpaceColumn, to kind: SpaceColumn.Kind, rows: [SpaceRow]) -> (column: SpaceColumn, rows: [SpaceRow], dropped: Int) {
         var changed = column
         changed.kind = kind
-        guard column.kind != kind else { return (changed, []) }
+        guard column.kind != kind else { return (changed, [], 0) }
         var rewrite: (String) -> String? = { _ in nil }
+        var dropped = 0
         if column.kind == .category {
             let names = Dictionary((column.options ?? []).map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
             rewrite = { names[$0] }
         } else if kind == .category {
             var options = column.options ?? []
+            var extra = Set<String>()
             for row in rows {
-                let value = (row.cells[column.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !value.isEmpty, options.count < 30, !options.contains(where: { $0.name == value }) else { continue }
+                let value = String((row.cells[column.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+                guard !value.isEmpty, !options.contains(where: { $0.name == value }) else { continue }
+                // shortcut: 30 options at most (a longer list isn't a category); the rest keep their text, which a
+                // Category can't show, and the caller says how many. Raise it if real tables need more.
+                guard options.count < 30 else { extra.insert(value); continue }
                 options.append(SpaceOption(name: String(value.prefix(60)), color: SpaceOption.colors[options.count % SpaceOption.colors.count]))
             }
             changed.options = options
+            dropped = extra.count
             let ids = Dictionary(options.map { ($0.name, $0.id) }, uniquingKeysWith: { a, _ in a })
             rewrite = { ids[String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))] }
         } else {
-            return (changed, [])
+            return (changed, [], 0)
         }
         let rows = rows.compactMap { row -> SpaceRow? in
             guard let raw = row.cells[column.id], !raw.isEmpty, let new = rewrite(raw), new != raw else { return nil }
@@ -216,14 +222,15 @@ public enum SpaceTable {
             row.cells[column.id] = new
             return row
         }
-        return (changed, rows)
+        return (changed, rows, dropped)
     }
 
     /// What a cell shows: a Category's option name, "Yes" for a ticked checkbox, else the text.
     public static func display(_ row: SpaceRow, _ column: SpaceColumn) -> String {
         let raw = row.cells[column.id] ?? ""
         switch column.kind {
-        case .category: return column.options?.first { $0.id == raw }?.name ?? ""
+        // By name too: a type change that saved the cells but not the column leaves names in a Category's cells.
+        case .category: return column.options?.first { $0.id == raw || $0.name == raw }?.name ?? ""
         case .checkbox: return raw == "true" ? "Yes" : ""
         case .file: return fileParts(raw)?.name ?? ""
         default: return raw

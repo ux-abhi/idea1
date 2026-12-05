@@ -64,7 +64,8 @@ export function whisperHints(language: Language): { language?: string; prompt?: 
  *  what was heard (a name from <words> tacked on, like "uxabhi @blink") falls back to the words as heard. */
 export function keepCleanup(raw: string, cleaned: string): string {
   const count = (s: string) => s.split(/\s+/).filter(Boolean).length;
-  return count(cleaned) > count(raw) + 1 ? raw : cleaned;
+  // One extra word, plus one per 20 (long dictation fixes "gonna" → "going to" more than once).
+  return count(cleaned) > count(raw) + 1 + Math.floor(count(raw) / 20) ? raw : cleaned;
 }
 
 export const CLEANUP = `You clean up dictation. You get raw speech-to-text inside <text> and return the text ready to be typed.
