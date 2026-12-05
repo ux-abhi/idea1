@@ -261,7 +261,7 @@ struct MoneyView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text("Check before saving").font(.headline)
             ForEach($model.spendDrafts) { $draft in
-                DraftRow(draft: $draft) { model.spendDrafts.removeAll { $0.id == draft.id } }
+                DraftRow(draft: $draft, removable: model.spendDrafts.count > 1) { model.spendDrafts.removeAll { $0.id == draft.id } }
             }
             HStack {
                 Text("Total \(model.spendDrafts.reduce(Decimal.zero) { $0 + $1.amount }.formatted(.currency(code: MoneyMath.currency)))").font(.headline)
@@ -469,20 +469,24 @@ private struct DraftRow: View {
     @Environment(AppModel.self) private var model
     @Binding var draft: SpendDraft
     private var accounts: [MoneyAccount] { model.accounts }
+    /// Only with several rows: one row goes away with Discard.
+    let removable: Bool
     let remove: () -> Void
     // Text, not a number field: a macOS number field only commits on Return, so a click on Save would keep the old amount.
     @State private var amount = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+        // What first, like you'd say it ("Coffee, 3.50"); the amount on the right, where totals line up.
         HStack(spacing: 8) {
-            TextField("Amount", text: $amount)
-                .textFieldStyle(.roundedBorder).frame(width: 80).multilineTextAlignment(.trailing)
+            TextField("What", text: $draft.note, prompt: Text("What was it, like “Groceries at Rewe”"))
+                .textFieldStyle(.roundedBorder)
+            TextField("Amount", text: $amount, prompt: Text(Decimal.zero.formatted(.currency(code: MoneyMath.currency))))
+                .textFieldStyle(.roundedBorder).frame(width: 110).multilineTextAlignment(.trailing)
                 // No thousands separators: "1.250,40" would be ambiguous to read back.
                 // Empty for a new row, so typing "12" means 12 (not "0.0012").
                 .onAppear { amount = draft.amount > 0 ? draft.amount.formatted(.number.grouping(.never).precision(.fractionLength(2))) : "" }
                 .onChange(of: amount) { draft.amount = MoneyMath.parseAmount(amount) ?? 0 }
-            TextField("What", text: $draft.note).textFieldStyle(.roundedBorder)
         }
         HStack(spacing: 8) {
             Picker("Category", selection: $draft.category) {
@@ -494,7 +498,7 @@ private struct DraftRow: View {
                     Text("No account").tag(String?.none)
                     ForEach(accounts) { Text($0.name).tag(Optional($0.id)) }
                 }
-                .labelsHidden().frame(width: 120)
+                .labelsHidden().fixedSize() // the account's whole name, not "Commerze…"
             }
             DatePicker("Day", selection: Binding(
                 get: { HabitDay.date(fromKey: draft.spentOn) ?? .now },
@@ -504,8 +508,9 @@ private struct DraftRow: View {
             .datePickerStyle(.field)
             .fixedSize()
             Spacer(minLength: 0)
-            Button("Remove", systemImage: "xmark.circle.fill", action: remove)
-                .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+            if removable {
+                Button("Remove", systemImage: "trash", action: remove).buttonStyle(.borderless).foregroundStyle(.secondary)
+            }
         }
         }
     }
