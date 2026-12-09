@@ -1,6 +1,6 @@
 # ADR-0001: Blink Cloud, a shared server Pexilim runs
 
-- Status: proposed, parked: to discuss with the owner before any work starts (2026-11-20)
+- Status: accepted (2026-12-09)
 - Date: 2026-11-20
 
 ## Context
@@ -129,5 +129,10 @@ Order of work (about 1–2 weeks for steps 2–4, a few days for 5):
 Revisit when the cloud passes about 1,000 active users, or Supabase costs pass about 30% of revenue: then consider
 splitting heavy work (mail sync) onto its own worker or a second project.
 
-Open questions for the owner: the price and what each plan includes; Paddle or Lemon Squeezy; Sign in with Apple only,
-or email too; how large the included AI allowance is.
+Decided with the owner on 2026-12-09:
+
+- Plans: **Free** on Blink Cloud with the user's own AI key, and **Blink Cloud with AI** at **€8 a month**: free Groq
+  models plus about $3 a month of paid models on Pexilim's keys.
+- Payment: **Paddle** as merchant of record.
+- Sign-in: **Google, Apple and email codes** (Apple because App Review requires it next to Google on the iPhone).
+- Your own server stays as the second choice in onboarding.
