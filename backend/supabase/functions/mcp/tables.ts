@@ -3,7 +3,7 @@
 // (SpaceTable.cells(from:), the bulk mail contact checks of ADR-0003 §3). Pure, for tests; index.ts does the reads and
 // writes, always for the link's owner only.
 
-export const KINDS = ["text", "category", "tags", "checkbox", "date", "email", "link"] as const;
+export const KINDS = ["text", "number", "category", "tags", "checkbox", "date", "email", "phone", "link", "person"] as const;
 export type Kind = typeof KINDS[number] | "file";
 export type Option = { id: string; name: string; color: string };
 export type Column = { id: string; name: string; kind: Kind; options?: Option[] };
@@ -12,6 +12,7 @@ export type Column = { id: string; name: string; kind: Kind; options?: Option[] 
 export const ROW_LIMIT = 2000, COLUMN_LIMIT = 30, CELL_LIMIT = 1000, ROW_BYTES = 7600, BLOCK_BYTES = 19000, CONTACT_LIMIT = 500;
 export const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
 const COLORS = ["gray", "brown", "red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink"];
+const PHONE = /^\+?[\d\s\-().]+$/;
 const EMAIL = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>".]{2,}$/;
 const ROLES = new Set(["info", "contact", "hello", "office", "admin", "support", "sales", "team", "mail", "noreply", "no-reply",
   "donotreply", "billing", "jobs", "careers", "press", "marketing"]);
@@ -76,6 +77,14 @@ export function toCells(rows: Record<string, unknown>[], columns: Column[], id =
         case "email":
           v = v.toLowerCase();
           if (!EMAIL.test(v)) { problems.push(`Row ${index + 1}: “${v.slice(0, 60)}” isn't an email address.`); continue; }
+          break;
+        case "number": {
+          const n = Number(v.replace(/[\s_]/g, ""));
+          if (!Number.isFinite(n)) { problems.push(`Row ${index + 1}: “${v.slice(0, 40)}” isn't a number.`); continue; }
+          v = String(n); break;
+        }
+        case "phone":
+          if (!PHONE.test(v) || v.replace(/\D/g, "").length < 5) { problems.push(`Row ${index + 1}: “${v.slice(0, 40)}” isn't a phone number.`); continue; }
           break;
         case "link":
           if (!/^https?:\/\//i.test(v)) {

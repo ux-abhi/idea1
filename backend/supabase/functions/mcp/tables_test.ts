@@ -70,3 +70,15 @@ Deno.test("written mails: one per contact, complete, at most 50 a call", () => {
   if (typeof parseCall("write_bulk_mails", { bulk_mail_id: uuid, mails: [{ contact_id: "ana", subject: "s", body: "b" }] }) !== "string") throw new Error("ids only");
   if (typeof parseMails(Array(51).fill({ contact_id: uuid, subject: "s", body: "b" })) !== "string") throw new Error("50 a call");
 });
+
+Deno.test("Number and Phone cells keep only what fits; Person is plain text", () => {
+  const columns = newColumns([{ name: "Price", kind: "number" }, { name: "Phone", kind: "phone" }, { name: "Owner", kind: "person" }], id);
+  if (typeof columns === "string") throw new Error(columns);
+  const { cells, problems } = toCells([
+    { Price: "1 250", Phone: "+49 (30) 123-4567", Owner: "Ada" },
+    { Price: "twelve", Phone: "call me" },
+  ], columns, id);
+  const want = [{ [columns[0].id]: "1250", [columns[1].id]: "+49 (30) 123-4567", [columns[2].id]: "Ada" }];
+  if (JSON.stringify(cells) !== JSON.stringify(want)) throw new Error("cells: " + JSON.stringify(cells));
+  if (problems.length !== 2) throw new Error("a bad number and a bad phone are reported: " + JSON.stringify(problems));
+});

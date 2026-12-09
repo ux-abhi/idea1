@@ -1738,3 +1738,22 @@ extension Tokens {
     // Text → Date changes no cells.
     #expect(SpaceTable.converting(typed, to: .date, rows: rows).rows.isEmpty)
 }
+
+@Test func numberAndPhonePropertiesTakeOnlyWhatFits() {
+    #expect(SpaceTable.number("1250") == 1250)
+    #expect(SpaceTable.number(" -3.5 ") == -3.5)
+    #expect(SpaceTable.number("12 apples") == nil)
+    #expect(SpaceTable.number("") == nil)
+    #expect(SpaceTable.number("inf") == nil)
+    #expect(SpaceTable.isPhone("+49 (30) 123-4567"))
+    #expect(!SpaceTable.isPhone("call me"))
+    #expect(!SpaceTable.isPhone("123"))
+    #expect(!SpaceTable.isPhone("49+30123456"))
+    // Numbers sort by value, not as text ("9" before "10").
+    let column = SpaceColumn(name: "Price", kind: .number)
+    let rows = ["10", "9", "100"].map { SpaceRow(blockID: "b", position: 0, cells: [column.id: $0]) }
+    let view = SpaceTableView(name: "All", kind: .table, sortColumn: column.id)
+    #expect(SpaceTable.apply(view, columns: [column], rows: rows).map { $0.cells[column.id] } == ["9", "10", "100"])
+    let csv = SpaceTable.fromCSV("Name,Phone,Price\nAda,+49 30 1234567,12\nBo,030 7654321,8.5")
+    #expect(csv.columns.map(\.kind) == [.text, .phone, .number])
+}

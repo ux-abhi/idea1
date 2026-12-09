@@ -5,10 +5,13 @@ import Foundation
 /// options.
 public struct SpaceColumn: Codable, Equatable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, CaseIterable, Sendable {
-        case text, category, tags, checkbox, date, email, link, file
+        case text, number, category, tags, checkbox, date, email, phone, link, person, file
         public var title: String {
             switch self {
             case .text: "Text"
+            case .number: "Number"
+            case .phone: "Phone"
+            case .person: "Person"
             case .category: "Category"
             case .tags: "Tags"
             case .checkbox: "Checkbox"
@@ -175,8 +178,10 @@ public enum SpaceTable {
             let lower = name.lowercased()
             let kind: SpaceColumn.Kind =
                 lower.contains("mail") || (!sample.isEmpty && sample.allSatisfy(ContactList.isAddress)) ? .email
+                : ["phone", "mobile"].contains(where: lower.contains) || lower == "tel" ? .phone
                 : lower.contains("tag") ? .tags
                 : ["website", "url", "link", "site"].contains(where: lower.contains) || (!sample.isEmpty && sample.allSatisfy { $0.lowercased().hasPrefix("http") }) ? .link
+                : !sample.isEmpty && sample.allSatisfy({ number($0) != nil }) ? .number
                 : .text
             return SpaceColumn(name: name.isEmpty ? "Column \(i + 1)" : String(name.prefix(60)), kind: kind)
         }
@@ -223,6 +228,23 @@ public enum SpaceTable {
             return row
         }
         return (changed, rows, dropped)
+    }
+
+    /// A Number cell's value: "1250", "-3.5", or as typed in this Mac's language ("1.250,5" in German); nil when it isn't a number.
+    public static func number(_ raw: String) -> Double? {
+        let text = raw.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return nil }
+        if let plain = Double(text), plain.isFinite { return plain }
+        // NumberFormatter reads the whole text or nothing ("12 apples" isn't a number), in this Mac's language.
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        return formatter.number(from: text).map(\.doubleValue).flatMap { $0.isFinite ? $0 : nil }
+    }
+
+    /// A phone number: digits with an optional leading +, spaces, dashes, dots and brackets; at least 5 digits.
+    public static func isPhone(_ raw: String) -> Bool {
+        raw.filter(\.isNumber).count >= 5 && raw.allSatisfy { $0.isNumber || " +-().".contains($0) }
+            && !raw.dropFirst().contains("+")
     }
 
     /// What a cell shows: a Category's option name, "Yes" for a ticked checkbox, else the text.
@@ -372,6 +394,9 @@ public enum SpaceTable {
                 return display(row, column).lowercased()
             }
             shown.sort { a, b in
+                if column.kind == .number, let x = number(a.cells[id] ?? ""), let y = number(b.cells[id] ?? "") {
+                    return view.sortAscending ? x < y : x > y
+                }
                 let (x, y) = (rank(a), rank(b))
                 if x.isEmpty != y.isEmpty { return !x.isEmpty }
                 return view.sortAscending ? x < y : x > y
@@ -543,3 +568,4 @@ public struct DatedCard: Equatable, Sendable, Identifiable {
     public var id: String { DatedCard.prefix + rowID }
     public static let prefix = "card:"
 }
+

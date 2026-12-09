@@ -226,6 +226,9 @@ struct TableBlock: View {
     static func symbol(_ kind: SpaceColumn.Kind) -> String {
         switch kind {
         case .text: "textformat"
+        case .number: "123.rectangle"
+        case .phone: "phone"
+        case .person: "person"
         case .category: "chevron.down.circle"
         case .tags: "number"
         case .checkbox: "checkmark.square"
@@ -530,12 +533,21 @@ private struct TextCell: View {
             if column.kind == .link, !text.isEmpty, let url = URL(string: text.hasPrefix("http") ? text : "https://\(text)"), url.host() != nil {
                 Button("Open", systemImage: "arrow.up.forward") { NSWorkspace.shared.open(url) }.labelStyle(.iconOnly).buttonStyle(.borderless)
             }
+            if column.kind == .phone, SpaceTable.isPhone(text), let url = URL(string: "tel:" + text.filter { $0.isNumber || $0 == "+" }) {
+                Button("Call", systemImage: "phone") { NSWorkspace.shared.open(url) }.labelStyle(.iconOnly).buttonStyle(.borderless)
+            }
         }
     }
 
     private func save() {
         let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(SpaceTable.cellLimit))
         guard clean != (row.cells[column.id] ?? "") else { return }
+        // A Number or Phone property keeps only what fits it; anything else goes back to the saved value.
+        if !clean.isEmpty, (column.kind == .number && SpaceTable.number(clean) == nil) || (column.kind == .phone && !SpaceTable.isPhone(clean)) {
+            model.announce(column.kind == .number ? "\(column.name) takes a number, like 1250 or 3.5." : "\(column.name) takes a phone number, like +49 30 1234567.")
+            text = row.cells[column.id] ?? ""
+            return
+        }
         var changed = model.tableRows[row.blockID]?.first { $0.id == row.id } ?? row
         changed.cells[column.id] = clean.isEmpty ? nil : clean
         Task { await model.update(changed) }

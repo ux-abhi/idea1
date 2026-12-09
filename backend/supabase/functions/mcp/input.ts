@@ -77,7 +77,7 @@ export const TOOLS = [
             type: "object", additionalProperties: false, required: ["name", "kind"],
             properties: {
               name: { type: "string" },
-              kind: { type: "string", enum: ["text", "category", "tags", "checkbox", "date", "email", "link"] },
+              kind: { type: "string", enum: ["text", "number", "category", "tags", "checkbox", "date", "email", "phone", "link", "person"] },
               options: { type: "array", items: { type: "string" }, description: "Category only, e.g. ['New', 'Contacted', 'Done']" },
             },
           },

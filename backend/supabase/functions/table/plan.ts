@@ -3,7 +3,7 @@
 // into rows. The model only proposes; the app shows the change and applies it on Apply. Nothing here deletes anything.
 // Everything the model returns is checked against the table's own columns before it reaches the app.
 
-export const KINDS = ["text", "category", "tags", "checkbox", "date", "email", "link"] as const;
+export const KINDS = ["text", "number", "category", "tags", "checkbox", "date", "email", "phone", "link", "person"] as const;
 type Kind = typeof KINDS[number];
 const OPS = ["contains", "is_", "isNot", "isEmpty", "isNotEmpty", "checked", "unchecked"];
 
@@ -36,7 +36,7 @@ const fence = (v: unknown) => JSON.stringify(v).replaceAll("<", "\\u003c");
 export const PLAN_SYSTEM = `You shape a table in a planning app, like a Notion database. <columns> are its columns (name,
 type, and for a Category its options). <ask> is what the owner wants. Reply with JSON only:
 {"summary": "one short sentence of what changes",
- "addColumns": [{"name": "...", "kind": "text|category|tags|checkbox|date|email|link", "options": ["..."]}],
+ "addColumns": [{"name": "...", "kind": "text|number|category|tags|checkbox|date|email|phone|link|person", "options": ["..."]}],
  "addOptions": [{"column": "<existing Category name>", "options": ["..."]}],
  "renames": [{"from": "<existing column>", "to": "..."}],
  "view": {"kind": "table|board", "name": "...", "groupBy": "<Category column name>",

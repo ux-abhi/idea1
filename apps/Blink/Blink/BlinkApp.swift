@@ -79,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The Services menu entries in Info.plist call addTask and saveNote below.
         NSApp.servicesProvider = self
         NSUpdateDynamicServices()
+        // shortcut: removes the old post pictures (posts became cards on 2026-11-26), delete this line after 2027-03.
+        try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: "Blink/media", directoryHint: .isDirectory))
     }
 
     /// ⌘Q right after typing: wait (a few seconds at most) for unsent edits rather than lose them.
