@@ -8,8 +8,8 @@ import Anthropic from "npm:@anthropic-ai/sdk@0.128.0";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { parseChange, parseChatRequest, parseMailSend, parseProposal, parseReschedule, parseSpace } from "./input.ts";
 import { assistantName, capProblem, claudeUsageCost, compatibleStream, cost, FREE_MODELS, lastMonth, pickModel } from "../_shared/models.ts";
-import { secret } from "../_shared/secrets.ts";
-import { ownsServer } from "../_shared/owner.ts";
+import { secret, serve } from "../_shared/secrets.ts";
+import { mayUse } from "../_shared/owner.ts";
 
 // Fixed, so it caches: the date and the owner's data go in the user turn, not here.
 const SYSTEM = `You are Blink, a personal assistant on the owner's Mac: in the notch, and in the Blink panel beside the app window.
@@ -130,7 +130,7 @@ function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
   const apiKey = (await secret("ANTHROPIC_API_KEY")) ?? "";
 
@@ -143,7 +143,7 @@ Deno.serve(async (req) => {
   });
   const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
   if (!user) return json(401, { error: "signed out" });
-  if (!(await ownsServer(user.id))) return json(403, { error: "This server belongs to another account." });
+  if (!(await mayUse(user.id))) return json(403, { error: "This server belongs to another account." });
 
   const parsed = parseChatRequest(await req.json().catch(() => null));
   if (typeof parsed === "string") return json(400, { error: parsed });

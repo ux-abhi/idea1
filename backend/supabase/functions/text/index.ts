@@ -5,8 +5,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { ASK, parseTextRequest, TASKS, unescapeText, wrapText } from "./input.ts";
 import { capProblem, FREE_MODELS, lastMonth, pickModel } from "../_shared/models.ts";
-import { ownsServer } from "../_shared/owner.ts";
+import { mayUse } from "../_shared/owner.ts";
 import { think } from "../_shared/think.ts";
+import { serve } from "../_shared/secrets.ts";
 
 const TEXT_DEFAULT = Deno.env.get("GROQ_TEXT_MODEL") ?? "openai/gpt-oss-20b";
 
@@ -14,7 +15,7 @@ function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
   const url = Deno.env.get("SUPABASE_URL")!;
   const auth = req.headers.get("Authorization") ?? "";
@@ -24,7 +25,7 @@ Deno.serve(async (req) => {
   });
   const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
   if (!user) return json(401, { error: "signed out" });
-  if (!(await ownsServer(user.id))) return json(403, { error: "This server belongs to another account." });
+  if (!(await mayUse(user.id))) return json(403, { error: "This server belongs to another account." });
 
   const [parsed, { data: profile }, { data: spend }] = await Promise.all([
     req.json().catch(() => null).then(parseTextRequest),

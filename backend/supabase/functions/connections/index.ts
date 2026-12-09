@@ -2,9 +2,9 @@
 // Settings › Connections: is each key on this server present and accepted? Each check uses a free, read-only call
 // (a model list or an account lookup); keys never leave the server and nothing is spent.
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
-import { forgetSecrets, secret } from "../_shared/secrets.ts";
+import { forgetSecrets, secret, serve } from "../_shared/secrets.ts";
 import { customEndpoint } from "../_shared/models.ts";
-import { ownsServer } from "../_shared/owner.ts";
+import { mayUse } from "../_shared/owner.ts";
 
 type Status = "ok" | "missing" | "rejected" | "unreachable";
 
@@ -23,7 +23,7 @@ function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
   });
   const { data: { user } } = await db.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""));
   if (!user) return json(401, { error: "signed out" });
-  if (!(await ownsServer(user.id))) return json(403, { error: "This server belongs to another account." });
+  if (!(await mayUse(user.id))) return json(403, { error: "This server belongs to another account." });
 
   forgetSecrets(); // a key just saved in the app must count in this check
   const account = (await secret("CLOUDFLARE_ACCOUNT_ID"));

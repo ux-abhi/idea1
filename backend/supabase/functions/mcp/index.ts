@@ -9,6 +9,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.1
 import { type Call, handle, localToUTC } from "./input.ts";
 import { BLOCK_BYTES, bytes, type Column, display, planContacts, ROW_LIMIT, toCells } from "./tables.ts";
 import { BULK_SYSTEM, hasPlaceholder } from "../_shared/bulk.ts";
+import { actAs, serve } from "../_shared/secrets.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -251,7 +252,7 @@ async function run(db: SupabaseClient, owner: string, zone: string, call: Call):
   }
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204 });
   // Stateless: no server-to-client stream, so GET (and DELETE of a session) isn't offered.
   if (req.method !== "POST") return json(405, { error: "POST only" }, { Allow: "POST" });
@@ -261,6 +262,7 @@ Deno.serve(async (req) => {
   if (!token) return json(401, { error: "This connector link was turned off. Make a new one in Blink › Settings." });
   admin.from("mcp_token").update({ last_used_at: new Date().toISOString() }).eq("id", token.id).then(() => {}, () => {});
 
+  actAs(token.owner_id);
   const body = await req.json().catch(() => null);
   const { data: profile } = await admin.from("profile").select("timezone").eq("owner_id", token.owner_id).maybeSingle();
   const zone = validZone(profile?.timezone);

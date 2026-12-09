@@ -13,8 +13,8 @@
 // when a second Google feature (Gmail, Drive, calendar reads) needs the same connection.
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { consentURL, emailFromIdToken, eventBody, eventId, parseExchange, parseMeet } from "./input.ts";
-import { secret } from "../_shared/secrets.ts";
-import { isServerOwner } from "../_shared/owner.ts";
+import { secret, serve } from "../_shared/secrets.ts";
+import { mayUse } from "../_shared/owner.ts";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -27,7 +27,7 @@ const page = (text: string, status = 200) =>
 const sha256 = async (text: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
 const bytea = (bytes: Uint8Array) => "\\x" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const url = new URL(req.url);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
   if (req.method === "POST" && url.pathname.endsWith("/disconnect")) {
     const { data: { user } } = await admin.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""));
     if (!user) return json(401, { error: "signed out" });
-    if (!(await isServerOwner(admin, user.id))) return json(403, { error: "Only this server's owner can change Google." });
+    if (!(await mayUse(user.id, admin))) return json(403, { error: "Only this server's owner can change Google." });
     const token = (await admin.rpc("google_token", { owner: user.id })).data;
     // Best effort: an already-revoked token is fine; the copy on this server goes either way.
     if (typeof token === "string") await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", body: new URLSearchParams({ token }) }).catch(() => {});
@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: { user } } = await admin.auth.getUser(jwt);
   if (!user) return json(401, { error: "signed out" });
-  if (!(await isServerOwner(admin, user.id))) return json(403, { error: "Only this server's owner can use Google." });
+  if (!(await mayUse(user.id, admin))) return json(403, { error: "Only this server's owner can use Google." });
 
   if (url.pathname.endsWith("/exchange")) {
     const blink = await client("blink");

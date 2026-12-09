@@ -6,8 +6,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { type Action, CLEANUP, COMMAND, firstVideo, keepCleanup, parseDictation, parsePlan, whisperHints } from "./input.ts";
 import { assistantName, capProblem, FREE_MODELS, lastMonth, pickModel } from "../_shared/models.ts";
-import { ownsServer } from "../_shared/owner.ts";
-import { secret } from "../_shared/secrets.ts";
+import { mayUse } from "../_shared/owner.ts";
+import { secret, serve } from "../_shared/secrets.ts";
 import { think } from "../_shared/think.ts";
 
 const WHISPER = "whisper-large-v3";
@@ -36,7 +36,7 @@ async function links(actions: Action[]): Promise<{ type: "open_app" | "quit_app"
   }));
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
   const url = Deno.env.get("SUPABASE_URL")!;
   const auth = req.headers.get("Authorization") ?? "";
@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
     secret("GROQ_API_KEY"),
   ]);
   if (!user) return json(401, { error: "signed out" });
-  if (!(await ownsServer(user.id))) return json(403, { error: "This server belongs to another account." });
+  if (!(await mayUse(user.id))) return json(403, { error: "This server belongs to another account." });
 
   const parsed = parseDictation(body);
   if (typeof parsed === "string") return json(400, { error: parsed });

@@ -9,11 +9,12 @@
 //                          Supabase for a token and returns only the short-lived access token (never a refresh token).
 // The tokens act on the owner's own Supabase account; Blink uses them once to set up their server, then drops them.
 import { appRedirect, consentURL, parseExchange } from "./input.ts";
+import { serve } from "../_shared/secrets.ts";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const url = new URL(req.url);
   const id = Deno.env.get("BLINK_OAUTH_CLIENT_ID"), secret = Deno.env.get("BLINK_OAUTH_CLIENT_SECRET");
   if (!id || !secret) return json(503, { error: "Sign in with Supabase isn't set up on this helper yet." });

@@ -15,8 +15,8 @@ import { BULK_SCHEMA, BULK_SYSTEM, bulkPrompt, checkedFiles, domainOf, hasPlaceh
 import { type Card, CARD_SCHEMA, CARD_SYSTEM, fetchPage, pageText, parseCard, siteFor } from "./research.ts";
 import { capProblem, compatible, cost, keepsSchema, FREE_MODELS, lastMonth, MODELS, type Model, pickModel } from "../_shared/models.ts";
 import { alreadyRecorded, CATEGORIES, localDay } from "../_shared/spend.ts";
-import { secret } from "../_shared/secrets.ts";
-import { isServerOwner } from "../_shared/owner.ts";
+import { actAs, secret, serve } from "../_shared/secrets.ts";
+import { mayUse } from "../_shared/owner.ts";
 
 type Account = { id: "gmail" | "icloud" | "uni"; host: string; smtp: string; smtpPort: number; user: string; password: string };
 
@@ -622,7 +622,7 @@ function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -634,6 +634,7 @@ Deno.serve(async (req) => {
     if (typeof secret !== "string" || secret.length < 32 || !timingSafeEqual(sent, secret)) return json(401, { error: "bad schedule secret" });
     const { data: owners } = await admin.from("profile").select("owner_id").limit(2);
     if (owners?.length !== 1) return json(409, { error: "expected exactly one owner on this server" });
+    actAs(owners[0].owner_id); // shortcut: one owner per scheduled run; ADR-0001 step 3 loops over cloud users
     const list = await accounts();
     // Approved sends first, so a slow mailbox can never hold them back.
     const outbox = await sendDue(admin, owners[0].owner_id, mailerFor(list));
@@ -648,7 +649,7 @@ Deno.serve(async (req) => {
   const db = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
   if (!user) return json(401, { error: "signed out" });
-  if (!(await isServerOwner(admin, user.id))) return json(403, { error: "Only this server's owner can use its mail." });
+  if (!(await mayUse(user.id, admin))) return json(403, { error: "Only this server's owner can use its mail." });
   const list = await accounts();
   if (list.length === 0) return json(503, { error: "Add GMAIL_ADDRESS + GMAIL_APP_PASSWORD, ICLOUD_ADDRESS + ICLOUD_APP_PASSWORD and/or UNI_ADDRESS + UNI_PASSWORD in Blink › Settings › Connections." });
 

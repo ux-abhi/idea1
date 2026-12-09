@@ -3,12 +3,13 @@
 // The device signs approvalMessage() (verify.ts) after Touch ID / Face ID.
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { MAX_TTL_SECONDS, verifyApproval } from "./verify.ts";
+import { serve } from "../_shared/secrets.ts";
 
 function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {

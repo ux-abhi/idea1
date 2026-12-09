@@ -6,7 +6,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { compatible, cost, MODELS } from "../_shared/models.ts";
 import { accountFor, CATEGORIES, type Category, guessCategory } from "../_shared/spend.ts";
 import { localDay, parseCapture, sha256, TOKEN } from "./input.ts";
-import { secret } from "../_shared/secrets.ts";
+import { actAs, secret, serve } from "../_shared/secrets.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const MODEL = MODELS.find((m) => m.id === "openai/gpt-oss-20b")!;
@@ -39,7 +39,7 @@ async function sortShop(owner: string, merchant: string): Promise<Category> {
   }
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!TOKEN.test(token)) return json(401, { error: "Missing or malformed capture token. Make a new one in Blink › Money." });
@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
   if (keyError) return json(502, { error: "Blink's server didn't answer. Try again." });
   if (!key) return json(401, { error: "This capture link was removed. Make a new one in Blink › Money." });
   const owner = key.owner_id as string;
+  actAs(owner);
 
   const parsed = parseCapture(await req.json().catch(() => null));
   if (typeof parsed === "string") return json(400, { error: parsed });

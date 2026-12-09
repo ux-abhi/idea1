@@ -3,8 +3,8 @@
 // a text-free background for a carousel. The Mac draws any text on top. Returns the JPEG; nothing is stored here.
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { DAILY_IMAGES, imagePrompt, parseImageRequest } from "./input.ts";
-import { secret } from "../_shared/secrets.ts";
-import { ownsServer } from "../_shared/owner.ts";
+import { secret, serve } from "../_shared/secrets.ts";
+import { mayUse } from "../_shared/owner.ts";
 
 const MODEL = "@cf/black-forest-labs/flux-1-schnell";
 
@@ -12,7 +12,7 @@ function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
   const token = (await secret("CLOUDFLARE_API_TOKEN")), account = (await secret("CLOUDFLARE_ACCOUNT_ID"));
   if (!token || !account) return json(503, { error: "Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Blink › Settings › Connections first." });
@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
   const db = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
   if (!user) return json(401, { error: "signed out" });
-  if (!(await ownsServer(user.id))) return json(403, { error: "This server belongs to another account." });
+  if (!(await mayUse(user.id))) return json(403, { error: "This server belongs to another account." });
 
   const parsed = parseImageRequest(await req.json().catch(() => null));
   if (typeof parsed === "string") return json(400, { error: parsed });

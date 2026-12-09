@@ -846,4 +846,74 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 insert into public.profile default values on conflict (owner_id) do nothing; -- the owner's own check-in still works
 reset role;
 
+-- Blink Cloud (ADR-0001 §8): the same server in cloud mode. Many people, each with their own keys; nobody owns the server.
+insert into public.server_info (key, value) values ('mode', 'cloud');
+insert into auth.users values ('00000000-0000-0000-0000-00000000000c');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into public.profile default values;   -- a second person can sign up now
+do $$ begin
+  assert not public.is_server_owner(), 'nobody owns a cloud server';
+  assert (select count(*) from public.server_key) = 0, 'a cloud user must not see the pooled key names';
+  assert (select count(*) from public.server_info) = 0, 'a cloud user must not read server_info';
+  begin
+    perform public.set_server_key('GROQ_API_KEY', 'gsk_mine');
+    raise exception 'a cloud user must not replace a pooled key';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.set_user_key('GROQ_API_KEY', ' gsk_b ');
+  perform public.set_user_key('GMAIL_APP_PASSWORD', 'b-pass');
+  begin
+    perform public.set_user_key('GOOGLE_CLIENT_SECRET', 'x');
+    raise exception 'the Google sign-in client is the app''s, not a person''s';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.user_key (owner_id, name, secret_id) values (auth.uid(), 'GROQ_API_KEY', gen_random_uuid());
+    raise exception 'user_key is written only through set_user_key';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform * from public.user_keys('00000000-0000-0000-0000-00000000000b');
+    raise exception 'only the server reads key values';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  assert not public.is_server_owner(), 'the old owner is no owner in cloud mode';
+  perform public.set_user_key('GROQ_API_KEY', 'gsk_a');
+  assert (select count(*) from public.user_key) = 1, 'A sees only A''s key names';
+  assert (select owner_id from public.user_key) = auth.uid(), 'and they are A''s';
+  perform public.remove_user_key('GMAIL_APP_PASSWORD');   -- B's key of that name stays
+  begin
+    update public.user_key set secret_id = gen_random_uuid();
+    raise exception 'a key row can''t be pointed at another secret';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.user_key where name = 'GROQ_API_KEY';
+    raise exception 'keys are removed only through remove_user_key';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');   -- signed in, no profile yet
+do $$ begin
+  begin
+    perform public.set_user_key('GROQ_API_KEY', 'x');
+    raise exception 'saving keys needs a finished sign-up';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$ begin
+  assert (select value from public.user_keys('00000000-0000-0000-0000-00000000000a') where name = 'GROQ_API_KEY') = 'gsk_a', 'A''s key, untouched by A''s update/delete tries';
+  assert (select value from public.user_keys('00000000-0000-0000-0000-00000000000b') where name = 'GROQ_API_KEY') = 'gsk_b', 'B''s own key, trimmed';
+  assert (select count(*) from public.user_keys('00000000-0000-0000-0000-00000000000b')) = 2, 'A''s remove left B''s keys alone';
+  delete from auth.users where id = '00000000-0000-0000-0000-00000000000b';
+  assert not exists (select 1 from vault.secrets where name like 'blink-user-key:00000000-0000-0000-0000-00000000000b:%'), 'a deleted account''s key values go too';
+  assert exists (select 1 from vault.secrets where name like 'blink-user-key:00000000-0000-0000-0000-00000000000a:%'), 'and only theirs';
+end $$;
+
 select 'all RLS checks passed' as result;
