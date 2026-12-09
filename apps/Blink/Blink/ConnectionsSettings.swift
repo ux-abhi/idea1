@@ -265,7 +265,7 @@ struct ConnectionsSettings: View {
         defer { checking = false }
         do {
             async let checked = server.connections()
-            async let names = server.savedKeys()
+            async let names = server.savedKeys(personal: model.onCloud)
             let (s, n) = try await (checked, names)
             status = s
             saved = n
@@ -277,7 +277,7 @@ struct ConnectionsSettings: View {
     private func remove(_ service: Service) async {
         guard let server = model.server else { return }
         do {
-            for field in service.fields where saved.contains(field.key) { try await server.removeKey(field.key) }
+            for field in service.fields where saved.contains(field.key) { try await server.removeKey(field.key, personal: model.onCloud) }
             problem = nil
         } catch { problem = "Couldn't remove it. Try again." }
         removing = nil
@@ -394,7 +394,7 @@ private struct KeySheet: View {
         do {
             for field in service.fields {
                 let value = (values[field.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                if !value.isEmpty { try await server.saveKey(field.key, value: value) }
+                if !value.isEmpty { try await server.saveKey(field.key, value: value, personal: model.onCloud) }
             }
             done()
         } catch {

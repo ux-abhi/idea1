@@ -57,6 +57,24 @@ public final class BlinkServer: Sendable {
         return session.user.email ?? email
     }
 
+    /// Blink Cloud: signs in (or signs up) with Google's ID token; the server checks it with Google.
+    public func signIn(googleIDToken: String, accessToken: String) async throws -> String {
+        let session = try await client.auth.signInWithIdToken(credentials: .init(provider: .google, idToken: googleIDToken, accessToken: accessToken))
+        return session.user.email ?? ""
+    }
+
+    /// Blink Cloud: emails a 6-digit code (a new address gets an account).
+    public func sendCode(to email: String) async throws {
+        try await client.auth.signInWithOTP(email: email.trimmingCharacters(in: .whitespaces).lowercased(), shouldCreateUser: true)
+    }
+
+    /// Blink Cloud: signs in with the emailed code.
+    public func signIn(email: String, code: String) async throws -> String {
+        let address = email.trimmingCharacters(in: .whitespaces).lowercased()
+        let response = try await client.auth.verifyOTP(email: address, token: code.filter(\.isNumber), type: .email)
+        return response.user.email ?? address
+    }
+
     /// Registers this device once and creates the profile row if there is none. Returns the time of the round trip.
     @discardableResult
     public func checkIn(platform: String, deviceName: String, timeZone: String) async throws -> Date {
@@ -356,21 +374,22 @@ public final class BlinkServer: Sendable {
         return String(parts[0])
     }
 
-    /// Keys and passwords saved from the app (names only; values are never readable back).
-    public func savedKeys() async throws -> Set<String> {
+    /// Keys and passwords saved from the app (names only; values are never readable back). On Blink Cloud (`personal`)
+    /// they are the person's own (user_key); on their own server, the server's.
+    public func savedKeys(personal: Bool = false) async throws -> Set<String> {
         struct Row: Decodable { let name: String }
-        let rows: [Row] = try await client.from("server_key").select("name").execute().value
+        let rows: [Row] = try await client.from(personal ? "user_key" : "server_key").select("name").execute().value
         return Set(rows.map(\.name))
     }
 
     /// Saves one key or password to the server's Vault (only names the server knows are accepted).
-    public func saveKey(_ name: String, value: String) async throws {
-        try await client.rpc("set_server_key", params: ["key_name": name, "key_value": value]).execute()
+    public func saveKey(_ name: String, value: String, personal: Bool = false) async throws {
+        try await client.rpc(personal ? "set_user_key" : "set_server_key", params: ["key_name": name, "key_value": value]).execute()
     }
 
     /// Removes a key saved from the app; a dashboard secret with the same name, if any, applies again.
-    public func removeKey(_ name: String) async throws {
-        try await client.rpc("remove_server_key", params: ["key_name": name]).execute()
+    public func removeKey(_ name: String, personal: Bool = false) async throws {
+        try await client.rpc(personal ? "remove_user_key" : "remove_server_key", params: ["key_name": name]).execute()
     }
 
     /// Revokes Blink's Google access at Google and deletes it from the server.

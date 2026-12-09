@@ -6,6 +6,10 @@
 	<key>BlinkSigninHelper</key>
 	<string>$(BLINK_SIGNIN_HELPER)</string>
 	<!-- One-click Google: Blink's Desktop-type Google client, from Local.xcconfig. Empty means "use your own Google app". -->
+	<key>BlinkCloudURL</key>
+	<string>$(BLINK_CLOUD_URL)</string>
+	<key>BlinkCloudKey</key>
+	<string>$(BLINK_CLOUD_KEY)</string>
 	<key>BlinkGoogleClientID</key>
 	<string>$(BLINK_GOOGLE_CLIENT_ID)</string>
 	<key>BlinkGoogleClientSecret</key>

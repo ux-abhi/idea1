@@ -160,7 +160,8 @@ final class AppModel {
 
     func checkServerPackage() async {
         // Only servers on Supabase can be updated by Blink; others never get a package record, so never a banner.
-        guard let server, BlinkServer.projectRef(server.config.url) != nil, let bundled = ServerInstaller.packageID else { return }
+        // Pexilim updates Blink Cloud itself; its people can't read server_info and never see the banner.
+        guard let server, !onCloud, BlinkServer.projectRef(server.config.url) != nil, let bundled = ServerInstaller.packageID else { return }
         do {
             serverBehind = try await server.serverPackage() != bundled // no record yet (an older server) counts as behind
         } catch {
@@ -366,6 +367,39 @@ final class AppModel {
 
     /// Shown on the Sign in screen (e.g. when one-click setup finished but its sign-in didn't).
     func noteSignIn(_ message: String) { signInNotice = message }
+
+    /// Blink Cloud, from the build (Local.xcconfig); nil hides the choice.
+    static var cloud: (url: String, key: String)? {
+        let url = Bundle.main.object(forInfoDictionaryKey: "BlinkCloudURL") as? String ?? ""
+        let key = Bundle.main.object(forInfoDictionaryKey: "BlinkCloudKey") as? String ?? ""
+        return url.hasPrefix("https://") && !key.isEmpty ? (url, key) : nil
+    }
+
+    /// This Mac uses Blink Cloud rather than its own server.
+    var onCloud: Bool {
+        guard let cloud = Self.cloud, let server else { return false }
+        return server.config.url.host() == URL(string: cloud.url)?.host()
+    }
+
+    /// Blink Cloud sign-in or sign-up, by Google or an emailed code. Returns a sentence to show when it fails.
+    func cloudSignIn(_ attempt: (BlinkServer) async throws -> String) async -> String? {
+        guard let server else { return nil }
+        do {
+            email = try await attempt(server)
+            signInNotice = nil
+            signedOutOnPurpose = false
+            screen = .home // Home checks in when it appears, which creates the profile on a first sign-in
+            return nil
+        } catch let problem as GoogleSignIn.Problem {
+            return problem.message
+        } catch {
+            return switch ServerProblem(error) {
+            case .wrongLogin, .signedOut: "That code didn't work. Check it, or send a new one."
+            case .unreachable: "Can't reach Blink Cloud. Check your connection."
+            case .other(let message): message
+            }
+        }
+    }
 
     /// Returns a sentence to show when sign-in fails.
     func signIn(email: String, password: String) async -> String? {
@@ -1606,8 +1640,11 @@ final class AppModel {
         guard let server, let client = GoogleSignIn.client else { return "Connect to your server first." }
         do {
             // Blink's client goes to the server like any key, so the server can refresh the token with it later.
+            // Blink Cloud already has it (Pexilim sets it once), and its people can't change server keys.
+            if !onCloud {
             try await server.saveKey("GOOGLE_DESKTOP_CLIENT_ID", value: client.id)
             try await server.saveKey("GOOGLE_DESKTOP_CLIENT_SECRET", value: client.secret)
+            }
         } catch {
             // An older server doesn't know these key names yet.
             return "Your server needs an update before Google can connect in one click. Update it in Settings › Server."

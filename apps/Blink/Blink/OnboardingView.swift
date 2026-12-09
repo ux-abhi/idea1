@@ -157,8 +157,22 @@ private struct ServerStep: View {
     @State private var manual = ServerInstaller.helper == nil
 
     var body: some View {
-        StepCard(title: "Your own server",
-                 subtitle: "Blink keeps your notes, mail and money in your own private space online. Not even we can read them.") {
+        StepCard(title: AppModel.cloud == nil ? "Your own server" : "Where Blink keeps your data",
+                 subtitle: AppModel.cloud == nil
+                    ? "Blink keeps your notes, mail and money in your own private space online. Not even we can read them."
+                    : "Blink Cloud is the quickest start. Your own server keeps everything in a space only you control.") {
+            if let cloud = AppModel.cloud {
+                Button {
+                    Task { try? await model.connect(url: cloud.url, key: cloud.key) }
+                } label: {
+                    Label("Use Blink Cloud", systemImage: "cloud").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                Text("Sign up in a minute, stored in the EU. Free with your own AI key, or €8 a month with AI included.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Divider().padding(.vertical, 4)
+                Text("Or use your own server").font(.headline)
+            }
             // Back after Restart Setup or a switch: one click to the server this Mac used, nothing to look up.
             if let previous = model.previousServer {
                 Button {
@@ -315,6 +329,18 @@ private struct AccountStep: View {
     @State private var withEmail: Bool?
 
     var body: some View {
+        if model.onCloud {
+            StepCard(title: "Sign in to Blink Cloud", subtitle: "New here? This makes your account. Blink remembers it on this Mac.") {
+                CloudSignIn()
+                Button("Use your own server instead") { Task { await model.useDifferentServer() } }
+                    .buttonStyle(.borderless).font(.callout)
+            }
+        } else {
+            ownServer
+        }
+    }
+
+    private var ownServer: some View {
         StepCard(title: "Sign in", subtitle: "Sign in with the Supabase account that owns your server. Blink remembers it on this Mac.") {
             // Without the sign-in helper (some builds) the Supabase button can't work: email is the way, shown open.
             if ServerInstaller.helper != nil { SupabaseSignIn() }
@@ -325,6 +351,88 @@ private struct AccountStep: View {
             }
             Button("Wrong server? Use a different one") { Task { await model.useDifferentServer() } }
                 .buttonStyle(.borderless).font(.callout)
+        }
+    }
+}
+
+/// Blink Cloud: Google, or a 6-digit code by email. Both make the account on first use.
+private struct CloudSignIn: View {
+    @Environment(AppModel.self) private var model
+    @State private var address = ""
+    @State private var code = ""
+    @State private var codeSent = false
+    @State private var working = false
+    @State private var problem: String?
+    @FocusState private var codeFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let google = GoogleSignIn.client {
+                Button {
+                    run { await model.cloudSignIn { server in
+                        let tokens = try await GoogleSignIn.identity(client: google)
+                        return try await server.signIn(googleIDToken: tokens.idToken, accessToken: tokens.accessToken)
+                    } }
+                } label: {
+                    Label("Continue with Google", systemImage: "person.crop.circle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .disabled(working)
+                Text("Opens Google in your browser. Blink gets only your name and email.").font(.caption).foregroundStyle(.secondary)
+                Divider().padding(.vertical, 4)
+            }
+            TextField("Email", text: $address, prompt: Text("you@example.com"))
+                .textContentType(.emailAddress)
+                .onSubmit(sendCode)
+                .disabled(working)
+            if codeSent {
+                TextField("Code", text: $code, prompt: Text("6-digit code from the email"))
+                    .textContentType(.oneTimeCode)
+                    .focused($codeFocused)
+                    .onSubmit(verify)
+                HStack {
+                    Button("Sign In", action: verify)
+                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                        .disabled(working || code.filter(\.isNumber).count < 6)
+                    Button("Send a New Code", action: sendCode).buttonStyle(.borderless).disabled(working)
+                }
+            } else {
+                Button("Email Me a Code", action: sendCode)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(working || !address.contains("@"))
+            }
+            if working { ProgressView().controlSize(.small) }
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
+            }
+        }
+    }
+
+    private func sendCode() {
+        guard address.contains("@") else { return }
+        run {
+            guard let server = model.server else { return nil }
+            do {
+                try await server.sendCode(to: address)
+                codeSent = true
+                codeFocused = true
+                return nil
+            } catch {
+                return "Couldn't send the code. Check the address and try again in a minute."
+            }
+        }
+    }
+
+    private func verify() {
+        run { await model.cloudSignIn { try await $0.signIn(email: address, code: code) } }
+    }
+
+    private func run(_ work: @escaping () async -> String?) {
+        working = true
+        problem = nil
+        Task {
+            problem = await work()
+            working = false
         }
     }
 }

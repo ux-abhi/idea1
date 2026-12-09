@@ -9,3 +9,7 @@ BLINK_SIGNIN_HELPER = https:/$()/YOUR-PROJECT.supabase.co/functions/v1/signin
 // public; it ships inside the app). Empty: owners connect with their own Google app instead.
 BLINK_GOOGLE_CLIENT_ID =
 BLINK_GOOGLE_CLIENT_SECRET =
+
+// Blink Cloud (ADR-0001): the shared server's URL and publishable key; empty hides the Blink Cloud choice.
+BLINK_CLOUD_URL =
+BLINK_CLOUD_KEY =
