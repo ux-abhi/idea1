@@ -136,3 +136,5 @@ Decided with the owner on 2026-12-09:
 - Payment: **Paddle** as merchant of record.
 - Sign-in: **Google, Apple and email codes** (Apple because App Review requires it next to Google on the iPhone).
 - Your own server stays as the second choice in onboarding.
+- Where: the existing `pexilim` project (Frankfurt), next to the waitlist, instead of a new paid project. Step 2 is
+  installed there in cloud mode.
