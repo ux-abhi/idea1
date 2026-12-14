@@ -13,6 +13,16 @@ npm run dev        # http://localhost:3000
 npm test           # the waitlist, survey and follow-up handlers
 ```
 
+## Deploy (Cloudflare Workers)
+
+The site runs on Cloudflare through OpenNext. `worker.js` wraps the built site and sends the daily follow-up email
+(the cron in `wrangler.jsonc`, 09:00 UTC). Secrets (`CRON_SECRET`, `MAIL_SIGNER`, `MAILER_SECRET`, `NOTIFY_EMAIL`,
+`RESEND_API_KEY`, `RESEND_FROM`, `RESEND_KEY`, optional `WAITLIST_URL`) are set with `npx wrangler secret put <NAME>`.
+
+```sh
+npx opennextjs-cloudflare build && npx wrangler deploy
+```
+
 ## What's where
 
 | Path | What |
@@ -20,7 +30,7 @@ npm test           # the waitlist, survey and follow-up handlers
 | `app/page.jsx` | Home, alternating light and dark bands: hero notch, film, a five-tile bento of everyday demos (Ask, Mail, Clipboard, ⌘K, Touch ID), a tabbed showcase (Day, Money, Habits, Content, Moods), privacy diagram, setup, FAQ, waitlist form |
 | `app/install`, `app/privacy`, `app/terms` | Install guide, plain-English privacy policy (with the Waitlist section) and terms |
 | `app/confirm`, `app/leave`, `app/survey` | Waitlist confirm and leave pages, and the five-question survey |
-| `app/layout.jsx` | The shared `<html>`: styles, the welcome-screen gate, Vercel Analytics and Speed Insights |
+| `app/layout.jsx` | The shared `<html>`: styles, and the welcome-screen gate |
 | `components/` | `SiteHeader`, `SiteFooter`, `PageScripts` |
 | `app/api/*/route.js` → `lib/*.mjs` | The waitlist, survey and daily follow-up endpoints (the handlers live in `lib/` so the tests call them directly) |
 | `next.config.mjs` | Redirects the old `*.html` addresses (in sent emails and the installer) to the new pages |

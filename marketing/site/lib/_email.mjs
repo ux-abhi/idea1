@@ -66,7 +66,7 @@ export function followupEmail(surveyUrl, unsubscribeUrl) {
   };
 }
 
-/** The thank-you for a beta "yes" (api/survey.mjs). `who` is the person who'll write (MAIL_SIGNER in Vercel), or "We". */
+/** The thank-you for a beta "yes" (api/survey.mjs). `who` is the person who'll write (MAIL_SIGNER secret), or "We". */
 export function betaEmail(who, unsubscribeUrl) {
   const name = who || "We";
   return {

@@ -1,7 +1,7 @@
 // © Pexilim
 // The waitlist form posts here (same site, so no CORS). This stores the signup on Pexilim's Supabase project, which
 // answers this function alone (it holds MAILER_SECRET) with the confirm and leave links, then emails them through Resend
-// with the key that lives only in Vercel (RESEND_KEY, RESEND_FROM). The browser only ever gets "ok" or an error.
+// with the key that lives only in the site's secrets (RESEND_KEY, RESEND_FROM). The browser only ever gets "ok" or an error.
 import { confirmEmail, sendMail } from "./_email.mjs";
 
 const UPSTREAM = process.env.WAITLIST_URL || "https://wjhvqnynjkljiqdmnyhw.supabase.co/functions/v1/waitlist";

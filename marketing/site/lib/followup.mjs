@@ -1,7 +1,7 @@
 // © Pexilim
-// Once a day (Vercel Cron, vercel.json): asks the waitlist for people who confirmed 2–30 days ago and haven't answered
+// Once a day (the cron in wrangler.jsonc, via worker.js): asks the waitlist for people who confirmed 2–30 days ago and haven't answered
 // the five questions yet, then emails each one the survey link, once. The waitlist marks them as asked, so a rerun
-// never mails anyone twice. Only Vercel's cron may call this (CRON_SECRET, which Vercel sends as a Bearer token).
+// never mails anyone twice. Only the cron may call this (CRON_SECRET, which worker.js sends as a Bearer token).
 import { followupEmail, sendMail } from "./_email.mjs";
 
 const UPSTREAM = process.env.WAITLIST_URL || "https://wjhvqnynjkljiqdmnyhw.supabase.co/functions/v1/waitlist";

@@ -1,7 +1,5 @@
 // © Pexilim
 import { connection } from "next/server";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 
 export const metadata = {
   metadataBase: new URL("https://www.blinkk.app"),
@@ -25,8 +23,6 @@ export default async function RootLayout({ children }) {
       <body>
         <a className="skip" href="#main">Skip to content</a>
         {children}
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

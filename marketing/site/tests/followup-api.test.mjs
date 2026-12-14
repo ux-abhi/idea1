@@ -8,7 +8,7 @@ process.env.RESEND_KEY = "re_test";
 process.env.RESEND_FROM = "Blink <hello@blinkk.app>";
 const { GET } = await import("../lib/followup.mjs");
 
-test("only Vercel's cron may run the follow-up", async () => {
+test("only the cron may run the follow-up", async () => {
   globalThis.fetch = async () => assert.fail("must not reach the network");
   for (const authorization of [undefined, "Bearer wrong", `Bearer ${"c".repeat(63)}`]) {
     const res = await GET(new Request("https://www.blinkk.app/api/followup", { headers: authorization ? { authorization } : {} }));

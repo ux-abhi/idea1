@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       <main id="main" className="doc light">
         <h1>Privacy</h1>
         <p className="lede">Blink keeps your data on your Mac and on a server in your own account. Pexilim, the company that makes Blink, doesn't store it and can't read it.</p>
-        <p className="updated">Last updated 22 November 2026</p>
+        <p className="updated">Last updated 14 December 2026</p>
 
         <h2>The short version</h2>
         <ul>
@@ -63,7 +63,7 @@ export default function PrivacyPage() {
         <p>The helper's code doesn't store or log the code or the token. Blink keeps the token in memory only while it sets up your server, then drops it. Like any hosted service, the platform the helper runs on may record basic request details such as the time and the result. If you choose “I already have a server” instead, the helper isn't used at all.</p>
 
         <h2 id="website">This website</h2>
-        <p>www.blinkk.app is a set of static pages. It sets no cookies. To see which pages people read and how fast they load, it uses Vercel Web Analytics and Speed Insights from our host, Vercel: they count page views, the country, the browser and device type, and loading times, without cookies and without identifying you or following you to other sites. The only other thing it sends anywhere is the waitlist form, when you submit it. Everything it uses, the font, the animation library and the film, is served from this site itself, so no company other than our host sees your visit. Like any web server, our host receives your IP address to send you the pages.</p>
+        <p>www.blinkk.app is a set of static pages. It sets no cookies and runs no analytics. The only thing it sends anywhere is the waitlist form, when you submit it. Everything it uses, the font, the animation library and the film, is served from this site itself, so no company other than our host sees your visit. Like any web server, our host receives your IP address to send you the pages.</p>
 
         <h2 id="waitlist">Waitlist</h2>
         <p>Blink isn't public yet. If you join the waitlist on this website:</p>
@@ -71,7 +71,7 @@ export default function PrivacyPage() {
           <li><strong>What we keep:</strong> your email address, when you joined, that you agreed to be emailed, and when you confirmed.</li>
           <li><strong>Confirming:</strong> we send one email asking you to confirm. Until you click its button, you're not on the list, and an unconfirmed address is deleted after 30 days.</li>
           <li><strong>Why:</strong> to email you when Blink is ready to download and about its launch. Nothing else.</li>
-          <li><strong>Where:</strong> on Pexilim's own Supabase server in Frankfurt, Germany. This website runs on <strong>Vercel</strong>, which passes the form to that server, and our emails are delivered by <strong>Resend</strong>, which sees your address and the email to send it. Both act on our behalf only.</li>
+          <li><strong>Where:</strong> on Pexilim's own Supabase server in Frankfurt, Germany. This website runs on <strong>Cloudflare</strong>, which passes the form to that server, and our emails are delivered by <strong>Resend</strong>, which sees your address and the email to send it. Both act on our behalf only.</li>
           <li><strong>How long:</strong> until launch plus 12 months, or until you ask us to remove it, whichever comes first.</li>
           <li><strong>Leaving:</strong> use the "Leave the waitlist" link in any email we send (one click on our site deletes your address), or write to <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>, and we delete your address.</li>
           <li><strong>Optional questions:</strong> after you confirm, and once by email a few days later, we may ask five quick questions: what slips through your day, what you use now, which feature you'd use first, what you'd pay, and whether you'd like to test Blink early, plus an optional note. Every answer is optional. If you say yes to testing, we send you one thank-you, then write to you personally about it. Answers are kept with your address, read only by us to decide what to build, and deleted with it.</li>

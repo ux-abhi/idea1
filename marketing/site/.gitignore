@@ -1,3 +1,6 @@
 .next/
 .vercel/
 public/downloads/
+.open-next/
+.wrangler/
+.dev.vars
