@@ -105,7 +105,7 @@ serve(async (req) => {
       spent = reply;
       const cleaned = reply.text.replaceAll("\\u003c", "<").trim();
       if (cleaned === "EMPTY") text = "";
-      else if (cleaned) text = keepCleanup(raw, cleaned);
+      else if (cleaned) text = keepCleanup(raw, cleaned, parsed.words);
     }
   } catch (error) {
     console.error("voice", error instanceof Error ? error.message : error);
