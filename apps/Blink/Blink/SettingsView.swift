@@ -121,7 +121,6 @@ private struct ProSection: View {
                 Label("Mail and Bulk Mail", systemImage: "envelope")
                 Label("Spaces: boards, tables and your CRM", systemImage: "square.grid.2x2")
                 Label("The AI agent and the Claude connector", systemImage: "sparkles")
-                Label("More storage", systemImage: "externaldrive")
                 // shortcut: no payment yet, so this asks for early access; point it at Paddle checkout once the price is settled.
                 UpgradeToProButton()
             }

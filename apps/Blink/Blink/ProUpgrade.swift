@@ -60,7 +60,6 @@ private struct ProEarlyAccessSheet: View {
                 perk("square.grid.2x2", "Spaces", "Boards and tables for clients, projects and your CRM.")
                 perk("sparkles", "The AI agent", "Blink adds tasks, books meetings and drafts replies, and asks first.")
                 perk("bubble.left.and.text.bubble.right", "Claude connector", "Ask Claude about your day, or tell it to add tasks and contacts.")
-                perk("externaldrive", "More storage", "Room for your notes, Spaces and mail.")
             }
             if joined {
                 Label("You're on the early access list. Check \(model.email ?? "your email") to confirm.", systemImage: "checkmark.circle.fill")
