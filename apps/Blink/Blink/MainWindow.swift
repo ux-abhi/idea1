@@ -120,7 +120,7 @@ struct MainWindow: View {
             // Settings in plain sight, not only behind ⌘,.
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
-                    UpgradeToProButton()
+                    UpgradeToProButton(card: true)
                     Button("Settings", systemImage: "gearshape") { model.openSettings() }
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)

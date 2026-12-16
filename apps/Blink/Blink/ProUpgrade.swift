@@ -5,18 +5,41 @@ import SwiftUI
 /// "Upgrade to Pro" for Blink Free on Blink Cloud. Until payment exists it asks for early access: the signed-in email
 /// joins the site's waitlist (tagged as Pro), which sends its own confirmation email.
 struct UpgradeToProButton: View {
+    /// In the sidebar it's a small card that also names the current plan; in Settings just the button.
+    var card = false
     @Environment(AppModel.self) private var model
     @State private var open = false
 
     var body: some View {
         if model.onCloud && !model.isPro {
-            Button { open = true } label: {
-                Label("Upgrade to Pro", systemImage: "sparkles")
+            Group {
+                if card {
+                    VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Current plan").font(.caption).foregroundStyle(.secondary)
+                            Text("Blink Free").font(.headline)
+                        }
+                        Text("Mail, Spaces and the AI agent come with Pro.")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        button.frame(maxWidth: .infinity)
+                    }
+                    .padding(12)
+                    .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12, style: .continuous))
+                } else {
+                    button
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
             .sheet(isPresented: $open) { ProEarlyAccessSheet() }
         }
+    }
+
+    private var button: some View {
+        Button { open = true } label: {
+            Label("Upgrade to Pro", systemImage: "sparkles").frame(maxWidth: card ? .infinity : nil)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(card ? .regular : .small)
     }
 }
 
@@ -31,11 +54,13 @@ private struct ProEarlyAccessSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Blink Pro").font(.system(.largeTitle, design: .rounded).weight(.semibold))
             Text("Everything in Blink Free, plus:").foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Mail and Bulk Mail", systemImage: "envelope")
-                Label("Spaces: boards, tables and your CRM", systemImage: "square.grid.2x2")
-                Label("The AI agent and the Claude connector", systemImage: "sparkles")
-                Label("More storage", systemImage: "externaldrive")
+            VStack(alignment: .leading, spacing: 12) {
+                perk("envelope", "Mail", "Your inboxes sorted in the notch, with replies drafted for your OK.")
+                perk("paperplane", "Bulk Mail", "Personal emails to a list, each one written for its person.")
+                perk("square.grid.2x2", "Spaces", "Boards and tables for clients, projects and your CRM.")
+                perk("sparkles", "The AI agent", "Blink adds tasks, books meetings and drafts replies, and asks first.")
+                perk("bubble.left.and.text.bubble.right", "Claude connector", "Ask Claude about your day, or tell it to add tasks and contacts.")
+                perk("externaldrive", "More storage", "Room for your notes, Spaces and mail.")
             }
             if joined {
                 Label("You're on the early access list. Check \(model.email ?? "your email") to confirm.", systemImage: "checkmark.circle.fill")
@@ -58,6 +83,17 @@ private struct ProEarlyAccessSheet: View {
         }
         .padding(28)
         .frame(width: 440)
+    }
+
+    private func perk(_ symbol: String, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(Color.accentColor).frame(width: 26).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func join() async {
