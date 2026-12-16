@@ -400,10 +400,13 @@ final class AppModel {
         } catch let problem as GoogleSignIn.Problem {
             return problem.message
         } catch {
-            return switch ServerProblem(error) {
-            case .wrongLogin, .signedOut: "Blink Cloud didn't accept that sign-in. Try again."
-            case .unreachable: "Can't reach Blink Cloud. Check your connection."
-            case .other(let message): message
+            switch ServerProblem(error) {
+            case .wrongLogin, .signedOut: return "Blink Cloud didn't accept that sign-in. Try again."
+            case .unreachable: return "Can't reach Blink Cloud. Check your connection."
+            case .other(let message):
+                // The server's own words ("Provider … is not enabled") mean nothing to a person; keep them in the log.
+                Logger(subsystem: "com.pexilim.blink", category: "signin").error("Blink Cloud sign-in: \(message, privacy: .public)")
+                return "Blink Cloud couldn't sign you in right now. Try again in a little while."
             }
         }
     }
