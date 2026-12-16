@@ -14,18 +14,27 @@ struct UpgradeToProButton: View {
         if model.onCloud && !model.isPro {
             Group {
                 if card {
-                    VStack(alignment: .leading, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Current plan").font(.caption).foregroundStyle(.secondary)
-                            Text("Blink Free").font(.headline)
+                    // The whole card is the button: plan on the left, a quiet "Upgrade" on the right.
+                    Button { open = true } label: {
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Current plan").font(.caption2).foregroundStyle(.secondary)
+                                Text("Blink Free").font(.callout.weight(.semibold))
+                            }
+                            Spacer(minLength: 4)
+                            Text("Upgrade")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(Color.accentColor, in: .capsule)
                         }
-                        Text("Mail, Spaces and the AI agent come with Pro.")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        button.frame(maxWidth: .infinity)
+                        .padding(.horizontal, 10).padding(.vertical, 8)
+                        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 10, style: .continuous))
+                        .contentShape(.rect)
                     }
-                    .padding(12)
-                    .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12, style: .continuous))
+                    .buttonStyle(.plain)
+                    .help("See what Blink Pro adds")
+                    .accessibilityLabel("Current plan: Blink Free. Upgrade to Pro")
                 } else {
                     button
                 }

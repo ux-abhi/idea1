@@ -125,9 +125,10 @@ struct MainWindow: View {
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
                         .help("Settings (⌘,)")
+                        .padding(.leading, 6) // lines up with the sidebar rows above
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 18).padding(.vertical, 10)
+                .padding(.horizontal, 12).padding(.vertical, 10)
             }
 
         } detail: {
