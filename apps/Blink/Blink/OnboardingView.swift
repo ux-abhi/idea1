@@ -148,17 +148,21 @@ private struct PillButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : Tokens.Motion.success.animation, value: configuration.isPressed)
             .contentShape(.capsule)
+            .pointerStyle(isEnabled ? .link : nil) // a hand over things you can click, like the site's buttons
     }
 }
 
 /// The quiet second choice under the pill: plain text, no box.
 private struct QuietLinkStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.callout)
             .foregroundStyle(.secondary)
             .opacity(configuration.isPressed ? 0.6 : 1)
             .contentShape(.rect)
+            .pointerStyle(isEnabled ? .link : nil)
     }
 }
 
@@ -595,7 +599,7 @@ private struct CalendarStep: View {
                         } label: {
                             if asking { ProgressView().controlSize(.small).accessibilityLabel("Asking for Calendar access") } else { Text("Allow") }
                         }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).pointerStyle(.link)
                     }
                 }
                 if Self.googleAvailable {
@@ -610,7 +614,7 @@ private struct CalendarStep: View {
                         } label: {
                             if connecting { ProgressView().controlSize(.small).accessibilityLabel("Connecting Google") } else { Text("Connect") }
                         }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).pointerStyle(.link)
                         .disabled(connecting)
                     }
                 }
