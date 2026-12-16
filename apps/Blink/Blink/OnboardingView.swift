@@ -3,17 +3,20 @@ import AuthenticationServices
 import BlinkKit
 import SwiftUI
 
-/// First run (ARCHITECTURE §36.2 onboarding): Welcome → Server → Account → Calendar → About you. The value moment is
-/// the owner's real next meeting, shown in step 4 and in the notch 10 minutes before. Everything else (mail, money,
-/// habits, keys) is set up later from Today's setup ring, where it's needed. This view replaces the app's root
+/// First run (ARCHITECTURE §36.2, ADR-0006 §6): Welcome → Sign in with Apple (Blink Cloud) → Apple Calendar → Google
+/// Calendar → Your AI (own Groq key, optional) → Almost ready. Builds without Blink Cloud, and "Use your own server
+/// instead", add the Server step. The value moment is the owner's real next meeting, shown in the Calendar step and in
+/// the notch 10 minutes before. Habits and the rest are set up later from Today's setup ring, where they're needed. This view replaces the app's root
 /// until it's done, so nothing of the real app renders behind it.
 struct OnboardingView: View {
-    enum Step: Int, CaseIterable { case welcome, server, account, calendar, about }
+    enum Step: Int, CaseIterable { case welcome, server, account, calendar, google, ai, about }
 
     @Environment(AppModel.self) private var model
     @AppStorage("onboarding.welcomed") private var welcomed = false
     @AppStorage("onboarding.done") private var done = false
     @AppStorage("onboarding.calendarSeen") private var calendarSeen = false
+    @AppStorage("onboarding.googleSeen") private var googleSeen = false
+    @AppStorage("onboarding.aiSeen") private var aiSeen = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Where the owner is: the server and sign-in steps follow the app's real state, so a relaunch resumes in place.
@@ -24,8 +27,13 @@ struct OnboardingView: View {
         return switch model.screen {
         case .loading, .connect: welcomed ? .server : .welcome
         case .signIn: .account
-        case .home: calendarSeen ? .about : .calendar
+        case .home: !calendarSeen ? .calendar : !googleSeen && GoogleStep.available ? .google : !aiSeen ? .ai : .about
         }
+    }
+
+    /// The steps the dots count: no Server step on Blink Cloud builds (unless the owner picked their own server).
+    private var dots: [Step] {
+        Step.allCases.filter { $0 == step || ($0 != .welcome && !($0 == .server && AppModel.cloud != nil) && !($0 == .google && !GoogleStep.available)) }
     }
 
     var body: some View {
@@ -35,13 +43,20 @@ struct OnboardingView: View {
                 ProgressView()
             } else {
                 VStack(spacing: 22) {
-                    if step != .welcome { StepDots(current: step.rawValue, count: Step.allCases.count - 1) }
+                    if step != .welcome { StepDots(current: (dots.firstIndex(of: step) ?? 0) + 1, count: dots.count) }
                     Group {
                         switch step {
-                        case .welcome: WelcomeStep { welcomed = true }
+                        case .welcome: WelcomeStep {
+                            // Blink Cloud is the way in (ADR-0006 §6): straight to Sign in with Apple, no server to pick.
+                            // Welcomed only after connecting, so the Server step doesn't flash by; if it fails, it shows.
+                            guard let cloud = AppModel.cloud else { welcomed = true; return }
+                            Task { try? await model.connect(url: cloud.url, key: cloud.key); welcomed = true }
+                        }
                         case .server: ServerStep()
                         case .account: AccountStep()
                         case .calendar: CalendarStep { calendarSeen = true }
+                        case .google: GoogleStep { googleSeen = true }
+                        case .ai: AIStep { aiSeen = true }
                         case .about: AboutStep { done = true; model.showShortcutTips() }
                         }
                     }
@@ -125,7 +140,8 @@ private struct WelcomeStep: View {
             }
             VStack(alignment: .leading, spacing: 14) {
                 point("calendar.badge.clock", "Your day, in the notch", "Meetings, tasks and reminders, right when they matter.")
-                point("lock.shield", "Your data stays yours", "Everything lives on your own server. Not even we can read it.")
+                point("lock.shield", "Your data stays yours",
+                      AppModel.cloud == nil ? "Everything lives on your own server. Not even we can read it." : "Private to your account, and never sold.")
                 point("hand.raised", "It asks before acting", "Nothing is sent or booked without your OK.")
             }
             .padding(20)
@@ -136,7 +152,7 @@ private struct WelcomeStep: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
-            Text("About 3 minutes once your server is ready").font(.caption).foregroundStyle(.secondary)
+            Text(AppModel.cloud == nil ? "About 3 minutes once your server is ready" : "About 2 minutes").font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -168,7 +184,7 @@ private struct ServerStep: View {
                     Label("Use Blink Cloud", systemImage: "cloud").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
-                Text("Sign up in a minute, stored in the EU. Free with your own AI key, or €8 a month with AI included.")
+                Text("Sign in with Apple. Free, with your own AI key.")
                     .font(.caption).foregroundStyle(.secondary)
                 Divider().padding(.vertical, 4)
                 Text("Or use your own server").font(.headline)
@@ -526,6 +542,111 @@ private struct CalendarStep: View {
     }
 }
 
+/// Google Calendar next to the Apple calendars (optional): the same one-click connect as Settings › Connections.
+private struct GoogleStep: View {
+    static var available: Bool { GoogleSignIn.client != nil }
+    @Environment(AppModel.self) private var model
+    let next: () -> Void
+    @State private var connecting = false
+    @State private var problem: String?
+
+    var body: some View {
+        StepCard(title: "Add Google Calendar",
+                 subtitle: "Use Google Calendar too? Blink shows it with your Apple calendars in one place, and /meet books Google Meet calls.") {
+            if let account = model.googleAccount {
+                Label("Connected as \(account).", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+                Button("Continue", action: next).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            } else {
+                HStack {
+                    Button {
+                        connecting = true
+                        problem = nil
+                        Task { problem = await model.connectGoogleOneClick(); connecting = false }
+                    } label: {
+                        if connecting { ProgressView().controlSize(.small).accessibilityLabel("Connecting Google") }
+                        else { Label("Connect Google", systemImage: "calendar.badge.plus") }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(connecting)
+                    Button("Not Now", action: next)
+                }
+                Text("Opens Google in your browser. Blink asks only for your calendar. You can connect it later in Settings › Connections.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
+            }
+        }
+        .task { await model.loadGoogle() }
+    }
+}
+
+/// The person's own Groq key (ADR-0006 §5): Blink never spends Pexilim's AI. Skipping keeps Apple's on-device AI.
+private struct AIStep: View {
+    static let guide = URL(string: "https://blinkk.app/docs/groq")!
+    @Environment(AppModel.self) private var model
+    let next: () -> Void
+    @State private var key = ""
+    @State private var saving = false
+    @State private var problem: String?
+
+    private var trimmed: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        StepCard(title: "Your AI", subtitle: "Blink's smarter AI runs on your own free Groq key, so you never pay us for it.") {
+            if model.keyStatus?["groq"] == "ok" {
+                Label("Your Groq key works.", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+                Button("Continue", action: next).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            } else {
+                SecureField("Groq key", text: $key, prompt: Text("gsk_…"))
+                    .onSubmit(save)
+                    .disabled(saving)
+                Link("How to get a free key (2 minutes)", destination: Self.guide).font(.callout)
+                Text(OnDeviceChat.problem == nil
+                     ? "Skip it and Blink uses Apple's free AI on this Mac. Add a key any time in Settings › Connections."
+                     : "Skip it for now. Chat needs a key on this Mac. Add one any time in Settings › Connections.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let problem {
+                    Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
+                }
+                HStack {
+                    Spacer()
+                    Button("Skip", action: next).disabled(saving)
+                    Button(action: save) {
+                        if saving { ProgressView().controlSize(.small).accessibilityLabel("Saving") } else { Text("Save Key") }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(saving || trimmed.isEmpty)
+                }
+            }
+        }
+        .task { if model.keyStatus == nil { await model.loadKeyStatus() } }
+    }
+
+    private func save() {
+        let value = trimmed
+        guard !value.isEmpty, let server = model.server else { return }
+        saving = true
+        problem = nil
+        Task {
+            defer { saving = false }
+            do { try await server.saveKey("GROQ_API_KEY", value: value, personal: model.onCloud) } catch {
+                problem = "Couldn't save the key. Check your connection and try again."
+                return
+            }
+            await model.loadKeyStatus()
+            if model.keyStatus?["groq"] == "rejected" {
+                problem = "Groq didn't accept that key. Copy it again from console.groq.com and paste it here."
+            } else {
+                key = ""
+                next()
+            }
+        }
+    }
+}
+
 /// The few things that make Blink yours from day one; all optional, all changeable later.
 private struct AboutStep: View {
     @Environment(AppModel.self) private var model
@@ -534,15 +655,6 @@ private struct AboutStep: View {
 
     var body: some View {
         StepCard(title: "Almost ready", subtitle: "You can change all of this later in Settings.") {
-            if model.aiKeyMissing {
-                NeedsSetup(step: model.setupSteps.first { $0.id == .aiKey }!, model: model)
-            } else if OnDeviceChat.problem == nil, model.keyStatus?["anthropic"] != "ok" {
-                Label("AI is ready: free and private, right on this Mac.", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green).font(.callout)
-            } else if model.keyStatus != nil {
-                Label("Your AI key works. Chat, drafts and sorting are ready.", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green).font(.callout)
-            }
             #if os(macOS)
             Toggle("Open Blink when I log in, so my day is ready on the first unlock", isOn: $openAtLogin)
             #endif

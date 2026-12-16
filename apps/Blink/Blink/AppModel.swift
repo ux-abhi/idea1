@@ -215,7 +215,7 @@ final class AppModel {
         let saved = UserDefaults.standard.object(forKey: "lastSync") as? Date
         // Installs from before onboarding existed have synced already: don't walk them through it.
         if saved != nil, UserDefaults.standard.object(forKey: "onboarding.done") == nil {
-            for key in ["onboarding.done", "onboarding.welcomed", "onboarding.calendarSeen"] { UserDefaults.standard.set(true, forKey: key) }
+            for key in ["onboarding.done", "onboarding.welcomed", "onboarding.calendarSeen", "onboarding.googleSeen", "onboarding.aiSeen"] { UserDefaults.standard.set(true, forKey: key) }
         }
         return saved
     }()
@@ -323,7 +323,7 @@ final class AppModel {
         // Testing the first run: open Blink with `--args -BlinkRestartSetup`.
         if ProcessInfo.processInfo.arguments.contains("-BlinkRestartSetup") {
             await BlinkServer.forget(keychain: keychain)
-            for key in ["onboarding.welcomed", "onboarding.calendarSeen", "tour.v1.done"] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in ["onboarding.welcomed", "onboarding.calendarSeen", "onboarding.googleSeen", "onboarding.aiSeen", "tour.v1.done"] { UserDefaults.standard.removeObject(forKey: key) }
             UserDefaults.standard.set(false, forKey: "onboarding.done")
         }
         #endif
@@ -351,7 +351,7 @@ final class AppModel {
     func restartSetup() async {
         await signOut()
         await useDifferentServer()
-        for key in ["onboarding.done", "onboarding.welcomed", "onboarding.calendarSeen", "tour.v1.done"] {
+        for key in ["onboarding.done", "onboarding.welcomed", "onboarding.calendarSeen", "onboarding.googleSeen", "onboarding.aiSeen", "tour.v1.done"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         UserDefaults.standard.set(false, forKey: "onboarding.done") // so the "already synced" migration doesn't skip it
@@ -1473,7 +1473,8 @@ final class AppModel {
     func toggleDictation() async {
         if dictation.isListening, dictation.purpose == .command { return await runCommand() }
         guard dictation.isListening else {
-            Dictation.askGroqOnce()
+            // Only someone with a working Groq key is asked; without one the Mac's own speech to text is used.
+            if keyStatus?["groq"] == "ok" { Dictation.askGroqOnce() }
             if let problem = await dictation.start(language: MeetingRecorder.language) { announce(problem, failed: true) }
             else if Dictation.usesGroq, let server { Task { await server.warmDictate() } }
             return
