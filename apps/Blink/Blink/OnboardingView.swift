@@ -172,22 +172,34 @@ private struct ServerStep: View {
     @Environment(AppModel.self) private var model
     @State private var manual = ServerInstaller.helper == nil
 
+    /// Blink Cloud builds hide every own-server choice behind one quiet link (ADR-0006 §6: Blink Cloud only).
+    @State private var ownServer = false
+
     var body: some View {
-        StepCard(title: AppModel.cloud == nil ? "Your own server" : "Where Blink keeps your data",
-                 subtitle: AppModel.cloud == nil
-                    ? "Blink keeps your notes and tasks in your own private space online. Not even we can read them."
-                    : "Blink Cloud is the quickest start. Your own server keeps everything in a space only you control.") {
-            if let cloud = AppModel.cloud {
+        if let cloud = AppModel.cloud, !ownServer {
+            StepCard(title: "Sign in to Blink", subtitle: "Your tasks, notes and habits sync through Blink Cloud.") {
                 Button {
                     Task { try? await model.connect(url: cloud.url, key: cloud.key) }
                 } label: {
-                    Label("Use Blink Cloud", systemImage: "cloud").frame(maxWidth: .infinity)
+                    Label("Continue", systemImage: "cloud").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
-                Text("Sign in with Apple. Free, with your own AI key.")
+                Text("Next, sign in with Apple. Free, with your own AI key.")
                     .font(.caption).foregroundStyle(.secondary)
-                Divider().padding(.vertical, 4)
-                Text("Or use your own server").font(.headline)
+                // shortcut: own server kept for development only; remove the link before the public DMG.
+                Button("Use your own server instead") { ownServer = true }
+                    .buttonStyle(.borderless).font(.caption)
+            }
+        } else {
+            ownServerCard
+        }
+    }
+
+    private var ownServerCard: some View {
+        StepCard(title: "Your own server",
+                 subtitle: "Blink keeps your notes and tasks in your own private space online. Not even we can read them.") {
+            if AppModel.cloud != nil {
+                Button("Back to Blink Cloud") { ownServer = false }.buttonStyle(.borderless)
             }
             // Back after Restart Setup or a switch: one click to the server this Mac used, nothing to look up.
             if let previous = model.previousServer {
