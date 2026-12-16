@@ -23,6 +23,17 @@ struct MainWindow: View {
             }
         }
 
+        /// The part of Blink this page belongs to, when it isn't for everyone (ADR-0006).
+        var feature: Feature? {
+            switch self {
+            case .inbox: .mail
+            case .calendar: .calendarPage
+            case .money: .money
+            // Needs You stays for everyone: a /meet invite waits there for its Touch ID too.
+            default: nil
+            }
+        }
+
         var symbol: String {
             switch self {
             case .today: "sun.max"
@@ -82,18 +93,12 @@ struct MainWindow: View {
             List(selection: $page) {
                 // Today always first, then Spaces, then everything else (ADR-0005).
                 row(.today)
-                spacesSection
+                if model.has(.spaces) { spacesSection }
                 SwiftUI.Section("Blink", isExpanded: $mainOpen) {
-                    row(.inbox)
-                    row(.calendar)
-                    row(.tasks)
-                    row(.notes)
-                    row(.money)
-                    row(.habits)
+                    ForEach([Section.inbox, .calendar, .tasks, .notes, .money, .habits].filter(shows), content: row)
                 }
                 SwiftUI.Section("Review", isExpanded: $reviewOpen) {
-                    row(.waiting)
-                    row(.activity)
+                    ForEach([Section.waiting, .activity].filter(shows), content: row)
                 }
             }
             .sheet(isPresented: $searching) {
@@ -126,9 +131,9 @@ struct MainWindow: View {
         } detail: {
             detail
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if case .section = page ?? .section(.today) { QuickBar(page: page ?? .section(.today)) }
+                    if case .section = shownPage { QuickBar(page: shownPage) }
                 }
-                .inspector(isPresented: $showPanel) { BlinkPanel(page: page ?? .section(.today)) }
+                .inspector(isPresented: $showPanel) { BlinkPanel(page: shownPage) }
                 .toolbar {
                     ToolbarItem(placement: .navigation) {
                         Button { columns = columns == .detailOnly ? .all : .detailOnly } label: {
@@ -186,8 +191,19 @@ struct MainWindow: View {
         }
     }
 
+    /// A page this person has: one whose part is switched off (ADR-0006), or a Space without Spaces, opens Today.
+    private func shows(_ section: Section) -> Bool { section.feature.map(model.has) ?? true }
+
+    private var shownPage: Page {
+        switch page ?? .section(.today) {
+        case .section(let s) where !shows(s): .section(.today)
+        case .space where !model.has(.spaces): .section(.today)
+        case let other: other
+        }
+    }
+
     @ViewBuilder private var detail: some View {
-            switch page ?? .section(.today) {
+            switch shownPage {
         case .section(.today): TodayView(showWaiting: { page = .section(.waiting) }, showNotes: { page = .section(.notes) })
         case .section(.inbox): InboxView()
         case .section(.calendar): CalendarListView()
@@ -234,7 +250,7 @@ struct MainWindow: View {
     private var pageShortcuts: some View {
         // Habits & Goals takes Content's place; Content (while it's still there) has no number: there are only ⌘1–⌘9,
         // and a tenth would crash (a key is one character).
-        let pages: [Section] = [.today, .inbox, .calendar, .notes, .tasks, .habits, .money, .waiting, .activity]
+        let pages = [Section.today, .inbox, .calendar, .notes, .tasks, .habits, .money, .waiting, .activity].filter(shows)
         return ZStack {
             ForEach(Array(pages.prefix(9).enumerated()), id: \.offset) { index, section in
                 Button(section.title) { page = .section(section) }

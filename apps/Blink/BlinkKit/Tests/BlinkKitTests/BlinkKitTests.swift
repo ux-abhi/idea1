@@ -1757,3 +1757,20 @@ extension Tokens {
     let csv = SpaceTable.fromCSV("Name,Phone,Price\nAda,+49 30 1234567,12\nBo,030 7654321,8.5")
     #expect(csv.columns.map(\.kind) == [.text, .phone, .number])
 }
+
+@Suite struct FeatureTests {
+    @Test func proPartsNeedProAndRemovedPartsStayOff() {
+        #expect(Feature.mail.isOn(pro: true))
+        #expect(!Feature.mail.isOn(pro: false))
+        #expect(!Feature.money.isOn(pro: true))
+        #expect(!Feature.content.isOn(pro: false))
+    }
+
+    @Test func commandsOfSwitchedOffPartsAreNotCommands() {
+        let none: (Feature) -> Bool = { _ in false }
+        #expect(QuickCommand.parse("/spent 8 lunch", has: none) == nil)
+        #expect(QuickCommand.parse("spent 8 lunch", has: none) == nil)
+        #expect(QuickCommand.parse("/task Call Sam", has: none) != nil)
+        #expect(QuickCommand.suggestions(for: "/", has: none).allSatisfy { !["/spent", "/card", "/notes"].contains($0.name) })
+    }
+}

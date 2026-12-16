@@ -34,6 +34,12 @@ public enum QuickCommand: Equatable, Sendable {
         ("/clear", "/clear", "Clear this chat"),
     ]
 
+    /// The part of Blink a command belongs to, when it isn't for everyone (ADR-0006): /spent is Money, /card is Spaces,
+    /// /notes is meeting recording.
+    public static func feature(of name: String) -> Feature? {
+        switch name { case "/spent": .money; case "/card": .spaces; case "/notes": .meetingRecording; default: nil }
+    }
+
     /// Plain words for the same actions, no "/" needed: "remind me to call Sam at 4pm", "task send invoice friday",
     /// "note …", "timer 10 min", "focus", "spent 8.50 lunch", "meeting with sam@x.com tomorrow 3pm". Only clear openings
     /// count, so a question ("what's my next task?") still goes to the AI. Returns the "/" form, or nil.
@@ -67,11 +73,13 @@ public enum QuickCommand: Equatable, Sendable {
 
     /// The command for a finished line, or nil if it isn't one yet (still typing the name, or nothing after it).
     /// Plain words work too (see `slashForm`).
-    public static func parse(_ text: String, now: Date = .now) -> QuickCommand? {
+    /// `has` says which parts this person has; a command of a part they don't have isn't one.
+    public static func parse(_ text: String, now: Date = .now, has: (Feature) -> Bool = { _ in true }) -> QuickCommand? {
         var trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if let slash = slashForm(of: trimmed) { trimmed = slash }
         guard trimmed.hasPrefix("/") else { return nil }
         let name = trimmed.prefix { !$0.isWhitespace }.lowercased()
+        if let feature = feature(of: name), !has(feature) { return nil }
         let rest = trimmed.dropFirst(name.count).trimmingCharacters(in: .whitespaces)
         switch name {
         case "/task", "/remind":
@@ -134,9 +142,14 @@ public enum QuickCommand: Equatable, Sendable {
     }
 
     /// Commands that start with what's typed so far ("/re" → /remind), while the name isn't finished.
-    public static func suggestions(for text: String) -> [(name: String, example: String, about: String)] {
+    public static func suggestions(for text: String, has: (Feature) -> Bool = { _ in true }) -> [(name: String, example: String, about: String)] {
         let trimmed = text.trimmingCharacters(in: .whitespaces).lowercased()
         guard trimmed.hasPrefix("/"), !trimmed.contains(" ") else { return [] }
-        return all.filter { $0.name.hasPrefix(trimmed) }
+        return available(has).filter { $0.name.hasPrefix(trimmed) }
+    }
+
+    /// The commands this person has.
+    public static func available(_ has: (Feature) -> Bool) -> [(name: String, example: String, about: String)] {
+        all.filter { feature(of: $0.name).map(has) ?? true }
     }
 }

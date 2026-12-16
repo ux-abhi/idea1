@@ -21,10 +21,6 @@
           "what": "Dictate into any app: speak, then ⌃⌥D again to type it"
         },
         {
-          "keys": "⌃⌥B",
-          "what": "Voice command: open an app, search the web or play a song (\"open Chrome and play Alphas\")"
-        },
-        {
           "keys": "fn fn",
           "what": "Or press a key twice to dictate (turn on in Settings › Shortcuts)"
         }
@@ -43,7 +39,7 @@
         },
         {
           "keys": "/",
-          "what": "Type / to see the notch commands (/task, /remind, /note, /timer, /spent, /meet…)"
+          "what": "Type / to see the notch commands (/task, /remind, /note, /timer, /meet…)"
         },
         {
           "keys": "Tab",
@@ -59,8 +55,8 @@
       "name": "In the window",
       "items": [
         {
-          "keys": "⌘1 – ⌘9",
-          "what": "Go to the pages in sidebar order: Today, Inbox, Calendar, Notes, Tasks, Habits & Goals, Money, Needs You, Activity"
+          "keys": "⌘1 – ⌘7",
+          "what": "Go to the pages in order: Today, Inbox (Pro), Notes, Tasks, Habits & Goals, Needs You, Activity"
         },
         {
           "keys": "⌘L",
@@ -68,7 +64,7 @@
         },
         {
           "keys": "⌘K",
-          "what": "Search notes, tasks, posts and spaces"
+          "what": "Search notes, tasks, reminders and Spaces"
         },
         {
           "keys": "⌘R",
@@ -97,7 +93,7 @@
       ]
     },
     {
-      "name": "Mail",
+      "name": "Mail (Pro)",
       "items": [
         {
           "keys": "R",
@@ -127,33 +123,7 @@
       ]
     },
     {
-      "name": "Calendar",
-      "items": [
-        {
-          "keys": "⌘T",
-          "what": "Today"
-        },
-        {
-          "keys": "⌘← ⌘→",
-          "what": "Previous or next week (or day)"
-        }
-      ]
-    },
-    {
-      "name": "Content",
-      "items": [
-        {
-          "keys": "⌘N",
-          "what": "New post"
-        },
-        {
-          "keys": "⌘⏎",
-          "what": "Write the drafts"
-        }
-      ]
-    },
-    {
-      "name": "Space canvas",
+      "name": "Space canvas (Pro)",
       "items": [
         {
           "keys": "Double-click",
@@ -203,10 +173,6 @@
         {
           "keys": "meeting with …",
           "what": "A Google Meet invite"
-        },
-        {
-          "keys": "spent …",
-          "what": "Spending, sorted for you"
         },
         {
           "keys": "timer 10 · focus",

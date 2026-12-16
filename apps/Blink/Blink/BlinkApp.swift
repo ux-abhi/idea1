@@ -185,12 +185,16 @@ struct MenuBarContent: View {
         Button("Search…", action: search)
             .keyboardShortcut(BlinkShortcut.search.combo?.keyboardShortcut)
         // Also VoiceOver's way in: everything the notch's right-click menu and the shortcuts can start.
-        Button(model.noteTaker.isRunning ? "Stop and Save Meeting Notes" : "Take Meeting Notes") { Task { await model.toggleNotes() } }
-            .keyboardShortcut(BlinkShortcut.notes.combo?.keyboardShortcut)
+        if model.has(.meetingRecording) {
+            Button(model.noteTaker.isRunning ? "Stop and Save Meeting Notes" : "Take Meeting Notes") { Task { await model.toggleNotes() } }
+                .keyboardShortcut(BlinkShortcut.notes.combo?.keyboardShortcut)
+        }
         Button(model.dictation.isListening && model.dictation.purpose == .type ? "Type What I Said" : "Dictate") { Task { await model.toggleDictation() } }
             .keyboardShortcut(BlinkShortcut.dictate.combo?.keyboardShortcut)
-        Button(model.dictation.isListening && model.dictation.purpose == .command ? "Do It Now" : "Voice Command…") { Task { await model.toggleCommand() } }
-            .keyboardShortcut(BlinkShortcut.command.combo?.keyboardShortcut)
+        if model.has(.voiceCommands) {
+            Button(model.dictation.isListening && model.dictation.purpose == .command ? "Do It Now" : "Voice Command…") { Task { await model.toggleCommand() } }
+                .keyboardShortcut(BlinkShortcut.command.combo?.keyboardShortcut)
+        }
         Button("Start Focus (25 min)") { model.startFocus() }
         Menu("Timer") {
             ForEach([5, 10, 15, 30, 60], id: \.self) { m in Button("\(m) min") { model.startTimer(minutes: Double(m)) } }

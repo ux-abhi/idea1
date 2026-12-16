@@ -304,6 +304,7 @@ struct CalendarSettings: View {
 }
 
 struct NotchSettings: View {
+    @Environment(AppModel.self) private var model
     @AppStorage(RestStyle.key) private var restStyle = RestStyle.ears
     @AppStorage(AppModel.finishSoundKey) private var finishSound = true
     @AppStorage(AppModel.notchSoundKey) private var notchSound = true
@@ -329,7 +330,8 @@ struct NotchSettings: View {
                 Toggle("Play a sound when Blink does something in the notch", isOn: $notchSound)
             }
             Section {
-                Picker("Meetings are in", selection: $notesLanguage) {
+                // Dictation hears this language too, so it stays when meeting notes are off.
+                Picker(model.has(.meetingRecording) ? "Meetings are in" : "You speak", selection: $notesLanguage) {
                     ForEach(MeetingRecorder.languages, id: \.id) { Text($0.name).tag($0.id) }
                     // The Mac's own language, when it isn't one of these.
                     if !MeetingRecorder.languages.contains(where: { $0.id == notesLanguage }) {
@@ -337,9 +339,11 @@ struct NotchSettings: View {
                     }
                 }
             } header: {
-                Text("Meeting Notes")
+                Text(model.has(.meetingRecording) ? "Meeting Notes" : "Language")
             } footer: {
+                if model.has(.meetingRecording) {
                 Text("Say or type “take notes” in the notch, or click Take Notes on a meeting. Speech becomes text on this Mac and the sound is never kept; the summary is written on this Mac too. Tell everyone on the call that you're taking notes.")
+                }
             }
             Section("Startup") {
                 Toggle("Open Blink when you log in", isOn: Binding(get: { openAtLogin }, set: { on in

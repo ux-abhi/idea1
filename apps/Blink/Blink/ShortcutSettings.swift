@@ -10,6 +10,7 @@ import SwiftUI
 /// Settings › Shortcuts: Blink's global shortcuts, each recorded by pressing it; dictation with fn twice; then every
 /// other shortcut, for reference.
 struct ShortcutSettings: View {
+    @Environment(AppModel.self) private var model
     @AppStorage(BlinkShortcut.fnTwiceKey) private var fnTwice = false
     @AppStorage(BlinkShortcut.twiceKeyKey) private var twiceKey = kVK_Function
     @AppStorage(Dictation.groqKey) private var groq = false
@@ -19,7 +20,7 @@ struct ShortcutSettings: View {
     var body: some View {
         Form {
             Section {
-                ForEach(BlinkShortcut.allCases.filter { $0 != .dictate }) { shortcut in
+                ForEach(BlinkShortcut.allCases.filter { $0 != .dictate && ($0.feature.map(model.has) ?? true) }) { shortcut in
                     LabeledContent(shortcut.title) { ShortcutRecorder(shortcut: shortcut) }
                 }
             } header: {
@@ -50,8 +51,10 @@ struct ShortcutSettings: View {
                         }
                     }
                 }
-                Toggle("Say replies out loud", isOn: $speaks)
-                if speaks { NaturalVoiceRow() }
+                if model.has(.spokenReplies) {
+                    Toggle("Say replies out loud", isOn: $speaks)
+                    if speaks { NaturalVoiceRow() }
+                }
                 Picker("Speech to text", selection: $groq) {
                     Text("Groq Whisper: best for Hindi and Hinglish").tag(true)
                     Text("This Mac only: private, works offline").tag(false)
@@ -70,7 +73,7 @@ struct ShortcutSettings: View {
             } header: {
                 Text("Dictation")
             } footer: {
-                Text("Press the key twice (or the shortcut), speak, then press it again to type it where your cursor is. Esc drops it. The dictation (microphone) key belongs to macOS. With Groq, the recording goes through your server to Groq (your key, free tier) and isn't kept; the Mac's own text is used if that fails. Language: General › Meeting Notes. With fn, set Keyboard › “Press Globe key to” to “Do Nothing” so the emoji picker stays shut, or pick a right-hand key instead.")
+                Text("Press the key twice (or the shortcut), speak, then press it again to type it where your cursor is. Esc drops it. The dictation (microphone) key belongs to macOS. With Groq, the recording goes through your server to Groq (your key, free tier) and isn't kept; the Mac's own text is used if that fails. Language: General › Language. With fn, set Keyboard › “Press Globe key to” to “Do Nothing” so the emoji picker stays shut, or pick a right-hand key instead.")
             }
 
             Section("All shortcuts") {

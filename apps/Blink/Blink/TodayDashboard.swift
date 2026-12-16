@@ -229,9 +229,11 @@ private struct WeekCard: View {
                 stat(meetings.map(String.init) ?? "–", meetings == 1 ? "meeting" : "meetings", symbol: "calendar")
                     .accessibilityLabel(meetings.map { $0 == 1 ? "1 meeting" : "\($0) meetings" } ?? "Meetings loading")
                 stat("\(habitDays)", habitDays == 1 ? "habit day kept" : "habit days kept", symbol: "flame")
-                stat(spent.formatted(.currency(code: MoneyMath.currency).precision(.fractionLength(0))),
-                     spentBefore > 0 ? (spent <= spentBefore ? "spent, less than the week before" : "spent, more than the week before") : "spent",
-                     symbol: "creditcard")
+                if model.has(.money) {
+                    stat(spent.formatted(.currency(code: MoneyMath.currency).precision(.fractionLength(0))),
+                         spentBefore > 0 ? (spent <= spentBefore ? "spent, less than the week before" : "spent, more than the week before") : "spent",
+                         symbol: "creditcard")
+                }
             }
         }
         .task { meetings = await model.events(in: DateInterval(start: weekStart, end: .now)).filter { !$0.allDay }.count }

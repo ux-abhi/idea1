@@ -115,12 +115,14 @@ struct ConnectionsSettings: View {
             } footer: {
                 Text("Blink answers on this Mac for free. API keys are under Advanced.")
             }
-            Section {
-                ForEach(mail) { row($0) }
-            } header: {
-                Text("Mail")
-            } footer: {
-                Text("Passwords and keys are stored encrypted on your own server and can't be read back, only replaced or removed.")
+            if model.has(.mail) {
+                Section {
+                    ForEach(mail) { row($0) }
+                } header: {
+                    Text("Mail")
+                } footer: {
+                    Text("Passwords and keys are stored encrypted on your own server and can't be read back, only replaced or removed.")
+                }
             }
             Section {
                 LabeledContent {
@@ -170,6 +172,7 @@ struct ConnectionsSettings: View {
                     ForEach(otherKeys) { row($0) }
                 }
                 #if os(macOS)
+                if model.has(.connector) {
                 Section {
                     connectRow(.chatGPT, about: "Ask ChatGPT about your day, tasks and mail")
                     connectRow(.claude, about: "Ask Claude about your day, tasks and mail")
@@ -178,6 +181,7 @@ struct ConnectionsSettings: View {
                     Text("Use Blink in other apps")
                 } footer: {
                     Text("Each app gets a private link. It can read your day, mail summaries and Spaces, add tasks, notes, table rows and bulk mail contacts, and write bulk mails for you to review; never send or delete.")
+                }
                 }
                 #endif
                 if oneClick {

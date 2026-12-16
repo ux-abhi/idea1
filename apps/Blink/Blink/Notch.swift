@@ -385,7 +385,7 @@ final class NotchController {
     /// caught today (Apple Pay, receipts, typed), and a reminder that /spent adds the rest.
     private func spendNudge(day: String) {
         let opens = EveningCheck.opens(now: .now, evening: app.evening, wake: app.wake)
-        let usesMoney = !app.accounts.isEmpty || !app.captureTokens.isEmpty || !app.spends.isEmpty
+        let usesMoney = app.has(.money) && (!app.accounts.isEmpty || !app.captureTokens.isEmpty || !app.spends.isEmpty)
         guard usesMoney, spendNudgeShown != day, Date.now >= opens.addingTimeInterval(-Self.spendLead), Date.now < opens else { return }
         // Apple Pay taps and receipts since the last sync are on the server: fetch them before saying what's caught.
         // Marked shown only once it really shows, so a peek or an open notch at that moment just delays it.
@@ -499,7 +499,8 @@ final class NotchController {
         hotkeys = [] // the old ones go first, so a shortcut moved from one action to another never fires both
         var taken: [String] = []
         hotkeys = BlinkShortcut.allCases.enumerated().compactMap { index, shortcut in
-            shortcut.combo.map {
+            guard shortcut.feature.map(app.has) ?? true else { return nil }
+            return shortcut.combo.map {
                 let hotkey = GlobalHotkey(id: UInt32(index + 1), combo: $0) { [weak self] in self?.run(shortcut) }
                 if !hotkey.registered { taken.append(shortcut.rawValue) }
                 return hotkey
@@ -952,7 +953,7 @@ struct NotchView: View {
             if app.noteTaker.isRunning {
                 Button(app.noteTaker.isPaused ? "Resume Notes" : "Pause Notes") { app.noteTaker.setPaused(!app.noteTaker.isPaused) }
                 Button("Stop and Save Notes") { Task { await app.stopNotes() } }
-            } else {
+            } else if app.has(.meetingRecording) {
                 Button("Take Meeting Notes") { Task { _ = await app.startNotes() } }
             }
             Button("Start Focus (25 min)") { app.startFocus() }
@@ -1121,7 +1122,7 @@ struct GlanceView: View {
                     }
                     // Only for meetings (a call link or other people): gym or a class alone gets no Take Notes.
                     if event.joinable(at: now) || event.start <= now, event.joinURL != nil || !event.attendees.isEmpty,
-                       let app, !app.noteTaker.isRunning {
+                       let app, app.has(.meetingRecording), !app.noteTaker.isRunning {
                         Button("Take Notes") { Task { _ = await app.startNotes(for: event) } }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
@@ -1192,7 +1193,7 @@ struct ChatPanel: View {
     var today: () -> Void = {}
 
     private var commandShown: Bool {
-        input.trimmingCharacters(in: .whitespaces).hasPrefix("/") || QuickCommand.parse(input) != nil
+        input.trimmingCharacters(in: .whitespaces).hasPrefix("/") || QuickCommand.parse(input, has: app.has) != nil
     }
 
     var body: some View {
@@ -1203,7 +1204,7 @@ struct ChatPanel: View {
                 NeedsSetup(step: step, model: app)
             }
             if commandShown {
-                CommandHint(input: input, pick: pick)
+                CommandHint(input: input, has: app.has, pick: pick)
             } else if app.chat.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Ask \(AssistantName.current)").font(.title3.weight(.semibold))
@@ -1316,12 +1317,14 @@ struct UndoChipRow: View {
 /// What a "/" command will do before Return: the parsed title and date, or the commands that match and an example.
 struct CommandHint: View {
     let input: String
+    /// Which parts of Blink this person has, so commands of switched-off parts don't show.
+    var has: (Feature) -> Bool = { _ in true }
     /// Puts a command in the box when its row is clicked.
     var pick: (String) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let command = QuickCommand.parse(input) {
+            if let command = QuickCommand.parse(input, has: has) {
                 Label(title(command), systemImage: symbol(command))
                     .font(.title3.weight(.semibold))
                     .lineLimit(2)
@@ -1329,8 +1332,8 @@ struct CommandHint: View {
                 Text("Press Return to add it").font(.caption).foregroundStyle(.white.opacity(0.45))
             } else {
                 let name = input.trimmingCharacters(in: .whitespaces).prefix { !$0.isWhitespace }.lowercased()
-                let matches = QuickCommand.suggestions(for: input)
-                let rows = matches.isEmpty ? QuickCommand.all.filter { $0.name == name } : matches
+                let matches = QuickCommand.suggestions(for: input, has: has)
+                let rows = matches.isEmpty ? QuickCommand.available(has).filter { $0.name == name } : matches
                 if rows.isEmpty {
                     Text("No command “\(name)”. Try /task, /remind, /note, /timer or /focus.")
                         .font(.callout).foregroundStyle(.orange)
@@ -1515,7 +1518,7 @@ struct SplitInput: View, Animatable {
                 .onSubmit(send)
                 // Tab finishes a command name: "/re" → "/remind ".
                 .onKeyPress(.tab) {
-                    guard let match = QuickCommand.suggestions(for: notch.input).first else { return .ignored }
+                    guard let match = QuickCommand.suggestions(for: notch.input, has: app.has).first else { return .ignored }
                     notch.input = match.name + " "
                     return .handled
                 }
@@ -1537,7 +1540,7 @@ struct SplitInput: View, Animatable {
 
     private var canSend: Bool {
         let text = notch.input.trimmingCharacters(in: .whitespaces)
-        if text.hasPrefix("/") { return QuickCommand.parse(text) != nil } // the panel says what's still missing
+        if text.hasPrefix("/") { return QuickCommand.parse(text, has: app.has) != nil } // the panel says what's still missing
         return !app.thinking && !text.isEmpty
     }
 
@@ -1546,7 +1549,7 @@ struct SplitInput: View, Animatable {
         let message = notch.input
         notch.input = ""
         notch.dayFirst = false
-        if let command = QuickCommand.parse(message) {
+        if let command = QuickCommand.parse(message, has: app.has) {
             if case .meet = command { notch.chatting = false; notch.meeting = true } // the invite card takes the notch
             Task { if let problem = await app.run(command) { app.announce(problem, failed: true) } }
         } else {

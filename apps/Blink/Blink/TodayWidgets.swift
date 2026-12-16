@@ -3,7 +3,7 @@
 import BlinkKit
 import SwiftUI
 
-/// Today's tiles: four quiet ones (Mail, Tasks, Money, Habits). Each has one job,
+/// Today's tiles: quiet ones (Mail with Pro, Tasks, Habits; Money while it's in Blink). Each has one job,
 /// a grey icon, one number and a short caption; colour only when something is wrong or done.
 struct TodayWidgetGrid: View {
     @Environment(AppModel.self) private var model
@@ -11,9 +11,9 @@ struct TodayWidgetGrid: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 16)], spacing: 16) {
-            MailWidget()
+            if model.has(.mail) { MailWidget() }
             TasksWidget(now: now)
-            MoneyWidget(now: now)
+            if model.has(.money) { MoneyWidget(now: now) }
             HabitsWidget()
         }
     }

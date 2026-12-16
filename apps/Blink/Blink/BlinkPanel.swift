@@ -155,7 +155,7 @@ struct BlinkPanel: View {
         guard !trimmed.isEmpty, !model.thinking else { return }
         text = ""
         // "remind me to…", "task …", "/timer 10": done at once with Undo, no AI needed. A task typed on a Space joins it.
-        if context == nil, let command = QuickCommand.parse(trimmed) {
+        if context == nil, let command = QuickCommand.parse(trimmed, has: model.has) {
             Task { if let problem = await model.run(command, space: spaceID) { model.announce(problem, failed: true) } }
             return
         }

@@ -121,7 +121,7 @@ struct QuickBar: View {
         case .ask:
             guard !model.thinking else { return }
             text = ""
-            if let command = QuickCommand.parse(typed) {
+            if let command = QuickCommand.parse(typed, has: model.has) {
                 Task { if let problem = await model.run(command) { model.announce(problem, failed: true) } }
             } else {
                 showPanel = true

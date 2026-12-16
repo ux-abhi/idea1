@@ -25,6 +25,15 @@ enum BlinkShortcut: String, CaseIterable, Identifiable {
                                                          (kVK_RightCommand, "Right ⌘ Command"), (kVK_RightControl, "Right ⌃ Control")]
     static var twiceKey: Int { UserDefaults.standard.object(forKey: twiceKeyKey) as? Int ?? kVK_Function }
 
+    /// The part of Blink this shortcut belongs to, when it isn't for everyone (ADR-0006).
+    var feature: Feature? {
+        switch self {
+        case .notes: .meetingRecording
+        case .command: .voiceCommands
+        default: nil
+        }
+    }
+
     var title: String {
         switch self {
         case .ask: "Ask \(AssistantName.current)"

@@ -381,6 +381,12 @@ final class AppModel {
         return server.config.url.host() == URL(string: cloud.url)?.host()
     }
 
+    // shortcut: own server counts as Pro and Blink Cloud as Free until the Paddle subscription lands; read the plan from the server then.
+    var isPro: Bool { !onCloud }
+
+    /// Whether this person has a part of Blink (ADR-0006): Pro parts with Pro, removed parts never.
+    func has(_ feature: Feature) -> Bool { feature.isOn(pro: isPro) }
+
     /// Blink Cloud sign-in or sign-up, by Google or an emailed code. Returns a sentence to show when it fails.
     func cloudSignIn(_ attempt: (BlinkServer) async throws -> String) async -> String? {
         guard let server else { return nil }
@@ -686,17 +692,18 @@ final class AppModel {
     func search(_ query: String) -> [SearchHit] {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return [] }
-        func has(_ text: String) -> Bool { text.localizedCaseInsensitiveContains(q) }
+        func matches(_ text: String) -> Bool { text.localizedCaseInsensitiveContains(q) }
         var list: [SearchHit] = []
-        list += spaces.filter { has($0.title) || has($0.goal) }
+        let spaces = has(.spaces) ? self.spaces : []
+        list += spaces.filter { matches($0.title) || matches($0.goal) }
             .map { SearchHit(id: "s" + $0.id, symbol: $0.icon, title: $0.title, detail: "Space", pageKey: "space:\($0.id)") }
-        list += notes.filter { has($0.title) || has($0.body) }
+        list += notes.filter { matches($0.title) || matches($0.body) }
             .map { SearchHit(id: "n" + $0.id, symbol: "note.text", title: $0.title.isEmpty ? "New note" : $0.title,
                              detail: "Note · " + $0.body.prefix(80).replacingOccurrences(of: "\n", with: " "), pageKey: "notes", noteID: $0.id) }
-        list += items.filter { $0.type == .task && $0.status != .archived && has($0.title) }
+        list += items.filter { $0.type == .task && $0.status != .archived && matches($0.title) }
             .map { SearchHit(id: "t" + $0.id, symbol: $0.status == .done ? "checkmark.circle.fill" : "circle", title: $0.title,
-                             detail: $0.status == .done ? "Task · done" : "Task", pageKey: $0.spaceID.map { "space:\($0)" } ?? "tasks") }
-        list += allReminders.filter { has($0.title) }
+                             detail: $0.status == .done ? "Task · done" : "Task", pageKey: $0.spaceID.flatMap { has(.spaces) ? "space:\($0)" : nil } ?? "tasks") }
+        list += allReminders.filter { matches($0.title) }
             .map { SearchHit(id: "r" + $0.id, symbol: "bell", title: $0.title, detail: "Apple Reminder", pageKey: "tasks") }
         return Array(list.prefix(40))
     }
@@ -705,10 +712,10 @@ final class AppModel {
     /// Cards with a time count too, so they get the same notch cues.
     var dueTasks: [DueItem] {
         openTasks.compactMap { t in t.dueAt.map { DueItem(id: t.id, title: t.title, due: $0) } }
-            + datedCards.filter(\.timed).map { DueItem(id: $0.id, title: $0.title, due: $0.due) }
+            + (has(.spaces) ? datedCards : []).filter(\.timed).map { DueItem(id: $0.id, title: $0.title, due: $0.due) }
     }
     /// Cards with a day but no time: on Today for the whole day, like a reminder without a time; no notch cue.
-    var dayCards: [AgendaReminder] { datedCards.filter { !$0.timed }.map { AgendaReminder(id: $0.id, title: $0.title, due: $0.due, timed: false) } }
+    var dayCards: [AgendaReminder] { (has(.spaces) ? datedCards : []).filter { !$0.timed }.map { AgendaReminder(id: $0.id, title: $0.title, due: $0.due, timed: false) } }
     var doneTasks: [BlinkItem] { items.filter { $0.type == .task && $0.status == .done } }
 
     func loadItems() async {
@@ -1529,7 +1536,7 @@ final class AppModel {
         let problem = await VoiceActions.run(plan.actions)
         let reply = problem ?? plan.say
         announce(reply, failed: problem != nil || plan.actions.isEmpty)
-        VoiceActions.say(reply)
+        if has(.spokenReplies) { VoiceActions.say(reply) }
     }
 
     /// Stops dictation without typing anything (Esc, or ✕ in the notch).
@@ -1797,7 +1804,7 @@ final class AppModel {
     }
 
     func loadMoney() async {
-        guard let server, email != nil else { return }
+        guard let server, email != nil, has(.money) else { return }
         do {
             // This month and last for the charts; balances are added up by the server, however old.
             let lastMonth = Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now
@@ -2101,7 +2108,7 @@ final class AppModel {
     var awaitingReply: [EmailMessage] { emails.filter { $0.needsReply && ($0.status == .new || $0.status == .seen) } }
 
     func loadMail() async {
-        guard let server, email != nil else { return }
+        guard let server, email != nil, has(.mail) else { return }
         if let list = try? await server.emails() { emails = list }
         if let states = try? await server.mailStates() { mailStates = states }
         await loadOutbox()
@@ -2117,7 +2124,7 @@ final class AppModel {
     }
 
     func syncMail() async {
-        guard let server, !syncingMail else { return }
+        guard let server, has(.mail), !syncingMail else { return }
         syncingMail = true
         defer { syncingMail = false }
         mailProblem = nil
