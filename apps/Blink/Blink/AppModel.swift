@@ -388,7 +388,7 @@ final class AppModel {
     /// Whether this person has a part of Blink (ADR-0006): Pro parts with Pro, removed parts never.
     func has(_ feature: Feature) -> Bool { feature.isOn(pro: isPro) }
 
-    /// Blink Cloud sign-in or sign-up, by Google or an emailed code. Returns a sentence to show when it fails.
+    /// Blink Cloud sign-in or sign-up (Apple; Google and the emailed code are hidden). Returns a sentence to show when it fails.
     func cloudSignIn(_ attempt: (BlinkServer) async throws -> String) async -> String? {
         guard let server else { return nil }
         do {
@@ -401,7 +401,7 @@ final class AppModel {
             return problem.message
         } catch {
             return switch ServerProblem(error) {
-            case .wrongLogin, .signedOut: "That code didn't work. Check it, or send a new one."
+            case .wrongLogin, .signedOut: "Blink Cloud didn't accept that sign-in. Try again."
             case .unreachable: "Can't reach Blink Cloud. Check your connection."
             case .other(let message): message
             }

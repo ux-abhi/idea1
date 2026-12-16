@@ -63,6 +63,12 @@ public final class BlinkServer: Sendable {
         return session.user.email ?? ""
     }
 
+    /// Blink Cloud: signs in (or signs up) with Apple's ID token; `nonce` is the raw value whose hash went to Apple.
+    public func signIn(appleIDToken: String, nonce: String) async throws -> String {
+        let session = try await client.auth.signInWithIdToken(credentials: .init(provider: .apple, idToken: appleIDToken, nonce: nonce))
+        return session.user.email ?? ""
+    }
+
     /// Blink Cloud: emails a 6-digit code (a new address gets an account).
     public func sendCode(to email: String) async throws {
         try await client.auth.signInWithOTP(email: email.trimmingCharacters(in: .whitespaces).lowercased(), shouldCreateUser: true)

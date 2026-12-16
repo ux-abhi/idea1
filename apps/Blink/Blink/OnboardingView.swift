@@ -355,9 +355,13 @@ private struct AccountStep: View {
     }
 }
 
-/// Blink Cloud: Google, or a 6-digit code by email. Both make the account on first use.
+/// Blink Cloud: Sign in with Apple, which makes the account on first use (ADR-0006).
 private struct CloudSignIn: View {
+    // shortcut: Google and the emailed code are hidden, not deleted; remove them once Apple-only has shipped a release.
+    private static let otherWays = false
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var nonce = ""
     @State private var address = ""
     @State private var code = ""
     @State private var codeSent = false
@@ -367,6 +371,44 @@ private struct CloudSignIn: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            SignInWithAppleButton(.continue) { request in
+                nonce = AppleNonce.make()
+                request.requestedScopes = [.email]
+                request.nonce = AppleNonce.hashed(nonce)
+            } onCompletion: { result in
+                finishApple(result)
+            }
+            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+            .frame(height: 36)
+            .disabled(working)
+            Text("Blink gets only your email, and you can hide it from us.").font(.caption).foregroundStyle(.secondary)
+            if Self.otherWays { otherWaysToSignIn }
+            if working { ProgressView().controlSize(.small) }
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
+            }
+        }
+    }
+
+    private func finishApple(_ result: Result<ASAuthorization, Error>) {
+        switch result {
+        case .failure(let error):
+            if (error as? ASAuthorizationError)?.code == .canceled { return } // closing Apple's sheet isn't a problem
+            problem = "Sign in with Apple didn't finish. Try again."
+        case .success(let authorization):
+            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                  let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else {
+                problem = "Apple didn't send a sign-in. Try again."
+                return
+            }
+            let raw = nonce
+            run { await model.cloudSignIn { try await $0.signIn(appleIDToken: token, nonce: raw) } }
+        }
+    }
+
+    @ViewBuilder private var otherWaysToSignIn: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Divider().padding(.vertical, 4)
             if let google = GoogleSignIn.client {
                 Button {
                     run { await model.cloudSignIn { server in
@@ -400,10 +442,6 @@ private struct CloudSignIn: View {
                 Button("Email Me a Code", action: sendCode)
                     .keyboardShortcut(.defaultAction)
                     .disabled(working || !address.contains("@"))
-            }
-            if working { ProgressView().controlSize(.small) }
-            if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
             }
         }
     }
