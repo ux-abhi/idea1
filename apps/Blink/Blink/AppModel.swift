@@ -1490,7 +1490,11 @@ final class AppModel {
         if let audio, Dictation.usesGroq, let server, let data = try? Data(contentsOf: audio) {
             dictation.isWriting = true
             do { text = try await server.dictate(data, language: MeetingRecorder.language.identifier(.bcp47), words: dictationWords) } catch {
-                announce("Groq couldn't hear it (\(error.localizedDescription)), so this is the Mac's version.", failed: true)
+                // No Groq key on this account (e.g. a new Blink Cloud sign-in): the Mac's text is the plan, not a failure.
+                // shortcut: matches the server's sentence; give the dictate function an error code when it next changes.
+                if !error.localizedDescription.contains("Groq key") {
+                    announce("Groq couldn't hear it, so this is the Mac's version.", failed: true)
+                }
             }
             dictation.isWriting = false
         }
