@@ -16,10 +16,10 @@ export default function TermsPage() {
       <main id="main" className="doc light">
         <h1>Terms</h1>
         <p className="lede">The rules for using Blink, in plain words.</p>
-        <p className="updated">Last updated 13 October 2026</p>
+        <p className="updated">Last updated 16 December 2026</p>
 
         <h2>Using Blink</h2>
-        <p>Blink is made by Pexilim. You may download Blink and use it for free, for yourself or your work. Blink stays Pexilim's software: please don't copy, sell or redistribute it, or pass off changed versions as Blink.</p>
+        <p>Blink is made by Abhishek Jha, trading as Pexilim (“Pexilim”). You may download Blink and use it for free, for yourself or your work. Blink stays Pexilim's software: please don't copy, sell or redistribute it, or pass off changed versions as Blink.</p>
 
         <h2>Your accounts and costs</h2>
         <p>Blink works with services you sign up for yourself: Supabase for your server, AI providers such as Anthropic, Groq and OpenRouter, your mail accounts, and any others you connect. Those accounts, their terms and any charges are between you and each provider. Blink stops paid AI models for the day when they reach your daily limit, but that limit is a convenience, not a guarantee: check your providers' billing too.</p>

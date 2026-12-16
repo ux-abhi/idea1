@@ -15,8 +15,9 @@ export default function PrivacyPage() {
 
       <main id="main" className="doc light">
         <h1>Privacy</h1>
-        <p className="lede">Blink keeps your data on your Mac and on a server in your own account. Pexilim, the company that makes Blink, doesn't store it and can't read it.</p>
-        <p className="updated">Last updated 14 December 2026</p>
+        <p className="lede">Blink keeps your data on your Mac and on a server in your own account. Pexilim, which makes Blink, doesn't store it and can't read it.</p>
+        <p className="updated">Last updated 16 December 2026</p>
+        <p>Blink is made by Abhishek Jha, trading as Pexilim (“Pexilim”, “we”).</p>
 
         <h2>The short version</h2>
         <ul>
