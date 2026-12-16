@@ -119,12 +119,15 @@ struct MainWindow: View {
             .toolbar(removing: .sidebarToggle)
             // Settings in plain sight, not only behind ⌘,.
             .safeAreaInset(edge: .bottom) {
-                Button("Settings", systemImage: "gearshape") { model.openSettings() }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 18).padding(.vertical, 10)
-                    .help("Settings (⌘,)")
+                VStack(alignment: .leading, spacing: 10) {
+                    UpgradeToProButton()
+                    Button("Settings", systemImage: "gearshape") { model.openSettings() }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help("Settings (⌘,)")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18).padding(.vertical, 10)
             }
 
         } detail: {

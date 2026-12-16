@@ -122,8 +122,8 @@ private struct ProSection: View {
                 Label("Spaces: boards, tables and your CRM", systemImage: "square.grid.2x2")
                 Label("The AI agent and the Claude connector", systemImage: "sparkles")
                 Label("More storage", systemImage: "externaldrive")
-                // shortcut: no payment yet; point this at Paddle checkout once the plan and price are settled.
-                Text("Blink Pro is coming soon.").foregroundStyle(.secondary)
+                // shortcut: no payment yet, so this asks for early access; point it at Paddle checkout once the price is settled.
+                UpgradeToProButton()
             }
             #if DEBUG
             Toggle("Preview Pro on this Mac (development)", isOn: $model.previewPro)
