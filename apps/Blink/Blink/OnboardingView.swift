@@ -3,19 +3,18 @@ import AuthenticationServices
 import BlinkKit
 import SwiftUI
 
-/// First run (ARCHITECTURE §36.2, ADR-0006 §6): Welcome → Sign in with Apple (Blink Cloud) → Apple Calendar → Google
-/// Calendar → Your AI (own Groq key, optional) → Almost ready. Builds without Blink Cloud, and "Use your own server
+/// First run (ARCHITECTURE §36.2, ADR-0006 §6), dressed like blinkk.app's dark bands: Welcome → Sign in with Apple
+/// (Blink Cloud) → Your calendars (Apple and Google on one screen) → Your AI (own Groq key, optional) → Almost ready. Builds without Blink Cloud, and "Use your own server
 /// instead", add the Server step. The value moment is the owner's real next meeting, shown in the Calendar step and in
 /// the notch 10 minutes before. Habits and the rest are set up later from Today's setup ring, where they're needed. This view replaces the app's root
 /// until it's done, so nothing of the real app renders behind it.
 struct OnboardingView: View {
-    enum Step: Int, CaseIterable { case welcome, server, account, calendar, google, ai, about }
+    enum Step: Int, CaseIterable { case welcome, server, account, calendar, ai, about }
 
     @Environment(AppModel.self) private var model
     @AppStorage("onboarding.welcomed") private var welcomed = false
     @AppStorage("onboarding.done") private var done = false
     @AppStorage("onboarding.calendarSeen") private var calendarSeen = false
-    @AppStorage("onboarding.googleSeen") private var googleSeen = false
     @AppStorage("onboarding.aiSeen") private var aiSeen = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -27,18 +26,18 @@ struct OnboardingView: View {
         return switch model.screen {
         case .loading, .connect: welcomed ? .server : .welcome
         case .signIn: .account
-        case .home: !calendarSeen ? .calendar : !googleSeen && GoogleStep.available ? .google : !aiSeen ? .ai : .about
+        case .home: !calendarSeen ? .calendar : !aiSeen ? .ai : .about
         }
     }
 
     /// The steps the dots count: no Server step on Blink Cloud builds (unless the owner picked their own server).
     private var dots: [Step] {
-        Step.allCases.filter { $0 == step || ($0 != .welcome && !($0 == .server && AppModel.cloud != nil) && !($0 == .google && !GoogleStep.available)) }
+        Step.allCases.filter { $0 == step || ($0 != .welcome && !($0 == .server && AppModel.cloud != nil)) }
     }
 
     var body: some View {
         ZStack {
-            BlinkCanvasLight()
+            Color.black.ignoresSafeArea()
             if model.screen == .loading {
                 ProgressView()
             } else {
@@ -54,28 +53,22 @@ struct OnboardingView: View {
                         case .server: ServerStep()
                         case .account: AccountStep()
                         case .calendar: CalendarStep { calendarSeen = true }
-                        case .google: GoogleStep { googleSeen = true }
                         case .ai: AIStep { aiSeen = true }
                         case .about: AboutStep { done = true; model.showShortcutTips() }
                         }
                     }
-                    .frame(maxWidth: 520)
-                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
-                    // Progress sits under the card, where the eye ends after reading the step.
-                    if step != .welcome { StepDots(current: (dots.firstIndex(of: step) ?? 0) + 1, count: dots.count) }
+                    .frame(maxWidth: 480)
+                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .offset(y: 16).combined(with: .opacity), removal: .opacity))
+                    // Progress sits under the step, where the eye ends after reading it.
+                    if step != .welcome { StepDots(current: (dots.firstIndex(of: step) ?? 0) + 1, count: dots.count).padding(.top, 8) }
                 }
-                .padding(32)
-                .animation(.smooth, value: step)
+                .padding(40)
+                .animation(reduceMotion ? .easeInOut(duration: 0.2) : Tokens.Motion.content.animation, value: step)
             }
         }
-    }
-}
-
-/// The soft canvas, for screens before the main window (the window's own BlinkCanvas is macOS-only).
-private struct BlinkCanvasLight: View {
-    var body: some View {
-        LinearGradient(colors: [Color.accentColor.opacity(0.10), Color.clear], startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
+        // The site's dark band: black, white type, Blink's eyes. Dark here whatever the Mac's appearance.
+        .environment(\.colorScheme, .dark)
+        .foregroundStyle(.white)
     }
 }
 
@@ -87,8 +80,8 @@ private struct StepDots: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(1...count, id: \.self) { i in
-                Capsule().fill(i <= current ? Color.accentColor : Color.secondary.opacity(0.3))
-                    .frame(width: i == current ? 22 : 8, height: 8)
+                Capsule().fill(i <= current ? Color.white : Color.white.opacity(0.22))
+                    .frame(width: i == current ? 22 : 7, height: 7)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -96,26 +89,101 @@ private struct StepDots: View {
     }
 }
 
-/// One step's frame: a title, a line under it, the content, and the main button.
+/// One step, the way blinkk.app sets a section: big bold title, a muted line under it, then the content. Centred steps
+/// sit straight on the black; the own-server forms (left-aligned) go on a dark tile so their fields read as a group.
 private struct StepCard<Content: View>: View {
     let title: String
     let subtitle: String
-    var centered = false
+    var centered = true
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: centered ? .center : .leading, spacing: 16) {
-            VStack(alignment: centered ? .center : .leading, spacing: 6) {
-                Text(title).font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                Text(subtitle).foregroundStyle(.secondary)
+        VStack(spacing: 28) {
+            VStack(spacing: 10) {
+                Text(title).font(.system(size: 40, weight: .bold)).tracking(-0.6)
+                Text(subtitle).font(.title3).foregroundStyle(.secondary)
             }
-            .multilineTextAlignment(centered ? .center : .leading)
-            content
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            if centered {
+                VStack(spacing: 14) { content }.frame(maxWidth: .infinity)
+            } else {
+                VStack(alignment: .leading, spacing: 14) { content }.blinkTile()
+            }
         }
-        .frame(maxWidth: centered ? .infinity : nil)
-        .padding(24)
-        .background(.background, in: .rect(cornerRadius: 24, style: .continuous))
-        .shadow(color: .black.opacity(0.06), radius: 20, y: 8)
+    }
+}
+
+/// The site's dark tile: a soft grey lift off the black, big round corners.
+private struct BlinkTile: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(LinearGradient(colors: [Color(nsColor: .systemGray).opacity(0.22), Color(nsColor: .systemGray).opacity(0.12)],
+                                       startPoint: .top, endPoint: .bottom),
+                        in: .rect(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.06)))
+    }
+}
+
+extension View {
+    fileprivate func blinkTile() -> some View { modifier(BlinkTile()) }
+}
+
+/// blinkk.app's button: a 48-point blue pill with white type that gives a little on press.
+private struct PillButtonStyle: ButtonStyle {
+    var white = false
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(white ? .black : .white)
+            .frame(maxWidth: 320, minHeight: 48)
+            .padding(.horizontal, 24)
+            .background(white ? Color.white : Color.blue, in: .capsule)
+            .opacity(isEnabled ? 1 : 0.45)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .animation(reduceMotion ? nil : Tokens.Motion.success.animation, value: configuration.isPressed)
+            .contentShape(.capsule)
+    }
+}
+
+/// The quiet second choice under the pill: plain text, no box.
+private struct QuietLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(.rect)
+    }
+}
+
+extension ButtonStyle where Self == PillButtonStyle {
+    fileprivate static var pill: PillButtonStyle { .init() }
+    fileprivate static func pill(white: Bool) -> PillButtonStyle { .init(white: white) }
+}
+extension ButtonStyle where Self == QuietLinkStyle { fileprivate static var quiet: QuietLinkStyle { .init() } }
+
+/// Blink's eyes on the black, as the hero of a step.
+private struct HeroEyes: View {
+    var mood: Mood = .morning
+    var size: CGFloat = 1
+    @State private var blink = 0
+
+    var body: some View {
+        BlinkEyes(mood: mood, blinkTrigger: blink)
+            .frame(width: 150 * size, height: 66 * size)
+            .accessibilityHidden(true)
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(3.5))
+                    blink += 1
+                }
+            }
     }
 }
 
@@ -123,51 +191,49 @@ private struct StepCard<Content: View>: View {
 
 private struct WelcomeStep: View {
     let next: () -> Void
-    @State private var blink = 0
+    @State private var starting = false
 
     var body: some View {
-        VStack(spacing: 24) {
-            BlinkEyes(mood: .morning, blinkTrigger: blink)
-                .frame(width: 180, height: 80)
-                .padding(.vertical, 18).padding(.horizontal, 28)
-                .background(.black, in: .rect(cornerRadius: 28, style: .continuous))
-                .accessibilityHidden(true)
-                .task {
-                    while !Task.isCancelled {
-                        try? await Task.sleep(for: .seconds(3))
-                        blink += 1
-                    }
+        VStack(spacing: 36) {
+            VStack(spacing: 18) {
+                HeroEyes(size: 1.2)
+                VStack(spacing: 4) {
+                    Text("Hi, I'm").font(.title2).foregroundStyle(.secondary)
+                    Text("Blink").font(.system(size: 88, weight: .bold)).tracking(-2)
                 }
-            VStack(spacing: 8) {
-                Text("Meet Blink").font(.system(size: 40, weight: .semibold, design: .rounded))
-                Text("Your assistant in the notch.").font(.title3).foregroundStyle(.secondary)
+                Text("Your assistant in the MacBook's notch. Your day, tasks and notes, one glance up.")
+                    .font(.title3).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 400)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            VStack(alignment: .leading, spacing: 14) {
-                point("calendar.badge.clock", "Your day, in the notch", "Meetings, tasks and reminders, right when they matter.")
-                point("lock.shield", "Your data stays yours",
-                      AppModel.cloud == nil ? "Everything lives on your own server. Not even we can read it." : "Private to your account, and never sold.")
-                point("hand.raised", "It asks before acting", "Nothing is sent or booked without your OK.")
+            HStack(alignment: .top, spacing: 22) {
+                point("calendar.badge.clock", "Your day", "Meetings and tasks, right when they matter.")
+                point("lock.shield", "Yours", AppModel.cloud == nil ? "On your own server." : "Private, never sold.")
+                point("hand.raised", "Asks first", "Nothing is sent without your OK.")
             }
-            .padding(20)
-            .background(.background, in: .rect(cornerRadius: 20, style: .continuous))
-            Button(action: next) {
-                Text("Get Started").frame(maxWidth: 260).padding(.vertical, 4)
+            VStack(spacing: 12) {
+                Button {
+                    starting = true
+                    next()
+                } label: {
+                    if starting { ProgressView().controlSize(.small).tint(.white).accessibilityLabel("Starting") } else { Text("Get Started") }
+                }
+                .buttonStyle(.pill)
+                .keyboardShortcut(.defaultAction)
+                Text("About 2 minutes").font(.footnote).foregroundStyle(.tertiary)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
-            Text(AppModel.cloud == nil ? "About 3 minutes once your server is ready" : "About 2 minutes").font(.caption).foregroundStyle(.secondary)
         }
     }
 
     private func point(_ symbol: String, _ title: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(Color.accentColor).frame(width: 28).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                Text(text).font(.callout).foregroundStyle(.secondary)
-            }
+        VStack(spacing: 6) {
+            Image(systemName: symbol).font(.title2).foregroundStyle(.white).accessibilityHidden(true)
+            Text(title).font(.headline)
+            Text(text).font(.callout).foregroundStyle(.secondary)
         }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 }
@@ -181,18 +247,15 @@ private struct ServerStep: View {
 
     var body: some View {
         if let cloud = AppModel.cloud, !ownServer {
-            StepCard(title: "Sign in to Blink", subtitle: "Your tasks, notes and habits sync through Blink Cloud.", centered: true) {
-                Button {
-                    Task { try? await model.connect(url: cloud.url, key: cloud.key) }
-                } label: {
-                    Label("Continue", systemImage: "cloud").frame(maxWidth: .infinity)
+            VStack(spacing: 28) {
+                HeroEyes(size: 0.8)
+                StepCard(title: "Sign in to Blink", subtitle: "Your tasks, notes and habits sync through Blink Cloud.") {
+                    Button("Continue") { Task { try? await model.connect(url: cloud.url, key: cloud.key) } }
+                        .buttonStyle(.pill)
+                        .keyboardShortcut(.defaultAction)
+                    // shortcut: own server kept for development only; remove the link before the public DMG.
+                    Button("Use your own server instead") { ownServer = true }.buttonStyle(.quiet)
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large)
-                Text("Next, sign in with Apple. Free, with your own AI key.")
-                    .font(.caption).foregroundStyle(.secondary)
-                // shortcut: own server kept for development only; remove the link before the public DMG.
-                Button("Use your own server instead") { ownServer = true }
-                    .buttonStyle(.borderless).font(.caption).foregroundStyle(.tertiary)
             }
         } else {
             ownServerCard
@@ -201,7 +264,7 @@ private struct ServerStep: View {
 
     private var ownServerCard: some View {
         StepCard(title: "Your own server",
-                 subtitle: "Blink keeps your notes and tasks in your own private space online. Not even we can read them.") {
+                 subtitle: "Blink keeps your notes and tasks in your own private space online. Not even we can read them.", centered: false) {
             if AppModel.cloud != nil {
                 Button("Back to Blink Cloud") { ownServer = false }.buttonStyle(.borderless)
             }
@@ -362,17 +425,12 @@ private struct AccountStep: View {
 
     var body: some View {
         if model.onCloud {
-            VStack(spacing: 20) {
-                BlinkEyes(mood: .morning, blinkTrigger: 0)
-                    .frame(width: 120, height: 52)
-                    .padding(.vertical, 12).padding(.horizontal, 20)
-                    .background(.black, in: .rect(cornerRadius: 22, style: .continuous))
-                    .accessibilityHidden(true)
-                StepCard(title: "Sign in to Blink", subtitle: "New here? Signing in makes your account.", centered: true) {
+            VStack(spacing: 28) {
+                HeroEyes(size: 0.8)
+                StepCard(title: "Sign in to Blink", subtitle: "New here? Signing in makes your account.") {
                     CloudSignIn()
                     // shortcut: own server kept for development only; remove the link before the public DMG.
-                    Button("Use your own server instead") { Task { await model.useDifferentServer() } }
-                        .buttonStyle(.borderless).font(.caption).foregroundStyle(.tertiary)
+                    Button("Use your own server instead") { Task { await model.useDifferentServer() } }.buttonStyle(.quiet)
                 }
             }
         } else {
@@ -381,7 +439,7 @@ private struct AccountStep: View {
     }
 
     private var ownServer: some View {
-        StepCard(title: "Sign in", subtitle: "Sign in with the Supabase account that owns your server. Blink remembers it on this Mac.") {
+        StepCard(title: "Sign in", subtitle: "Sign in with the Supabase account that owns your server. Blink remembers it on this Mac.", centered: false) {
             // Without the sign-in helper (some builds) the Supabase button can't work: email is the way, shown open.
             if ServerInstaller.helper != nil { SupabaseSignIn() }
             DisclosureGroup("Sign in with email instead",
@@ -400,7 +458,6 @@ private struct CloudSignIn: View {
     // shortcut: Google and the emailed code are hidden, not deleted; remove them once Apple-only has shipped a release.
     private static let otherWays = false
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var colorScheme
     @State private var nonce = ""
     @State private var address = ""
     @State private var code = ""
@@ -408,21 +465,22 @@ private struct CloudSignIn: View {
     @State private var working = false
     @State private var problem: String?
     @FocusState private var codeFocused: Bool
+    @State private var apple = AppleSignInRequest()
 
     var body: some View {
         VStack(spacing: 10) {
-            SignInWithAppleButton(.continue) { request in
+            // Apple's own button can't be 48 points tall on the Mac; the guidelines allow this: Apple logo, "Continue
+            // with Apple", white on dark, the same pill as every other step.
+            Button {
                 nonce = AppleNonce.make()
-                request.requestedScopes = [.email]
-                request.nonce = AppleNonce.hashed(nonce)
-            } onCompletion: { result in
-                finishApple(result)
+                apple.start(hashedNonce: AppleNonce.hashed(nonce)) { finishApple($0) }
+            } label: {
+                Label("Continue with Apple", systemImage: "apple.logo")
             }
-            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-            .frame(maxWidth: .infinity).frame(height: 40)
-            .clipShape(.capsule)
+            .buttonStyle(.pill(white: true))
+            .keyboardShortcut(.defaultAction)
             .disabled(working)
-            Text("Blink gets only your email, and you can hide it.").font(.caption).foregroundStyle(.secondary)
+            Text("Blink gets only your email, and you can hide it.").font(.footnote).foregroundStyle(.tertiary)
             if Self.otherWays { otherWaysToSignIn }
             if working { ProgressView().controlSize(.small) }
             if let problem {
@@ -516,94 +574,104 @@ private struct CloudSignIn: View {
     }
 }
 
-/// The value moment: allow Calendar and see your real next meeting, the way Blink will bring it up in the notch.
+/// The value moment: connect Apple and Google calendars on one screen and see your real next meeting, the way Blink
+/// will bring it up in the notch.
 private struct CalendarStep: View {
+    static var googleAvailable: Bool { GoogleSignIn.client != nil }
     @Environment(AppModel.self) private var model
     let next: () -> Void
     @State private var asking = false
-
-    var body: some View {
-        StepCard(title: "See your day", subtitle: "Blink reads your calendars on this device to bring up each meeting 10 minutes before it starts.") {
-            switch model.calendarAccess {
-            case .granted:
-                if let meeting = DocsShot.sample(model.agenda.events.first(where: { $0.end > .now })) {
-                    HStack(spacing: 14) {
-                        BlinkEyes(mood: .headsUp).frame(width: 64, height: 28)
-                            .padding(10).background(.black, in: .capsule).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(meeting.title).font(.headline).lineLimit(1)
-                            Text(meeting.start.formatted(.dateTime.weekday(.wide).hour().minute()))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.accentColor.opacity(0.1), in: .rect(cornerRadius: 16))
-                    Label("That's your next meeting. Blink will tap you in the notch 10 minutes before it.", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green).font(.callout)
-                } else {
-                    Label("No meetings in the next two weeks. Blink will bring them up as they come.", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green).font(.callout)
-                }
-                Button("Continue", action: next).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-            case .denied:
-                Label("Calendar access is off. You can turn it on later in Settings › Calendar.", systemImage: "calendar.badge.exclamationmark")
-                    .foregroundStyle(.orange)
-                Button("Continue", action: next).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-            case .notAsked:
-                HStack {
-                    Button {
-                        asking = true
-                        Task { await model.connectCalendar(); asking = false }
-                    } label: {
-                        if asking { ProgressView().controlSize(.small).accessibilityLabel("Asking for Calendar access") } else { Label("Allow Calendar", systemImage: "calendar") }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-                    Button("Not Now", action: next)
-                }
-            }
-        }
-    }
-}
-
-/// Google Calendar next to the Apple calendars (optional): the same one-click connect as Settings › Connections.
-private struct GoogleStep: View {
-    static var available: Bool { GoogleSignIn.client != nil }
-    @Environment(AppModel.self) private var model
-    let next: () -> Void
     @State private var connecting = false
     @State private var problem: String?
 
     var body: some View {
-        StepCard(title: "Add Google Calendar",
-                 subtitle: "Use Google Calendar too? Blink shows it with your Apple calendars in one place, and /meet books Google Meet calls.") {
-            if let account = model.googleAccount {
-                Label("Connected as \(account).", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
-                Button("Continue", action: next).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-            } else {
-                HStack {
-                    Button {
-                        connecting = true
-                        problem = nil
-                        Task { problem = await model.connectGoogleOneClick(); connecting = false }
-                    } label: {
-                        if connecting { ProgressView().controlSize(.small).accessibilityLabel("Connecting Google") }
-                        else { Label("Connect Google", systemImage: "calendar.badge.plus") }
+        StepCard(title: "Your calendars", subtitle: "Blink brings up each meeting in the notch 10 minutes before it starts.") {
+            VStack(spacing: 0) {
+                row(symbol: "calendar", title: "Apple Calendar", detail: appleDetail, connected: model.calendarAccess == .granted) {
+                    if model.calendarAccess == .notAsked {
+                        Button {
+                            asking = true
+                            Task { await model.connectCalendar(); asking = false }
+                        } label: {
+                            if asking { ProgressView().controlSize(.small).accessibilityLabel("Asking for Calendar access") } else { Text("Allow") }
+                        }
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(connecting)
-                    Button("Not Now", action: next)
                 }
-                Text("Opens Google in your browser. Blink asks only for your calendar. You can connect it later in Settings › Connections.")
-                    .font(.caption).foregroundStyle(.secondary)
+                if Self.googleAvailable {
+                    Divider().overlay(.white.opacity(0.08)).padding(.vertical, 14)
+                    row(symbol: "globe", title: "Google Calendar",
+                        detail: model.googleAccount ?? "Your Google calendars, and /meet books Google Meet calls.",
+                        connected: model.googleAccount != nil) {
+                        Button {
+                            connecting = true
+                            problem = nil
+                            Task { problem = await model.connectGoogleOneClick(); connecting = false }
+                        } label: {
+                            if connecting { ProgressView().controlSize(.small).accessibilityLabel("Connecting Google") } else { Text("Connect") }
+                        }
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                        .disabled(connecting)
+                    }
+                }
             }
+            .blinkTile()
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
             }
+            if model.calendarAccess == .granted || model.googleAccount != nil,
+               let meeting = DocsShot.sample(model.agenda.events.first(where: { $0.end > .now })) {
+                // The first real "aha": the meeting Blink will tap you about.
+                HStack(spacing: 14) {
+                    BlinkEyes(mood: .headsUp).frame(width: 54, height: 24)
+                        .padding(.horizontal, 12).padding(.vertical, 10)
+                        .background(.black, in: .capsule).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(meeting.title).font(.headline).lineLimit(1)
+                        Text("Next up, \(meeting.start.formatted(.dateTime.weekday(.wide).hour().minute()))")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .blinkTile()
+                .transition(.opacity)
+            }
+            Button("Continue", action: next)
+                .buttonStyle(.pill)
+                .keyboardShortcut(.defaultAction)
+                .padding(.top, 6)
+            Text("Google opens in your browser and Blink asks only for your calendar. Change either later in Settings.")
+                .font(.footnote).foregroundStyle(.tertiary).multilineTextAlignment(.center)
         }
         .task { await model.loadGoogle() }
+    }
+
+    private var appleDetail: String {
+        switch model.calendarAccess {
+        case .granted: "Calendars and reminders on this Mac."
+        case .denied: "Off. Turn it on in System Settings › Privacy & Security › Calendars."
+        case .notAsked: "Calendars and reminders on this Mac."
+        }
+    }
+
+    private func row(symbol: String, title: String, detail: String, connected: Bool,
+                     @ViewBuilder action: () -> some View) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol).font(.title2).frame(width: 32).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            if connected {
+                Label("Connected", systemImage: "checkmark.circle.fill")
+                    .labelStyle(.iconOnly).font(.title2).foregroundStyle(.green)
+                    .accessibilityLabel("\(title) connected")
+            } else {
+                action()
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -621,30 +689,34 @@ private struct AIStep: View {
     var body: some View {
         StepCard(title: "Your AI", subtitle: "Blink's smarter AI runs on your own free Groq key, so you never pay us for it.") {
             if model.keyStatus?["groq"] == "ok" {
-                Label("Your Groq key works.", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
-                Button("Continue", action: next).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                Label("Your Groq key works.", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.title3)
+                Button("Continue", action: next).buttonStyle(.pill).keyboardShortcut(.defaultAction)
             } else {
-                SecureField("Groq key", text: $key, prompt: Text("gsk_…"))
-                    .onSubmit(save)
-                    .disabled(saving)
-                Link("How to get a free key (2 minutes)", destination: Self.guide).font(.callout)
-                Text(OnDeviceChat.problem == nil
-                     ? "Skip it and Blink uses Apple's free AI on this Mac. Add a key any time in Settings › Connections."
-                     : "Skip it for now. Chat needs a key on this Mac. Add one any time in Settings › Connections.")
-                    .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    SecureField("Groq key", text: $key, prompt: Text("Paste your key, gsk_…"))
+                        .textFieldStyle(.plain)
+                        .font(.title3)
+                        .onSubmit(save)
+                        .disabled(saving)
+                    Divider().overlay(.white.opacity(0.12))
+                    Link("How to get a free key (2 minutes) ›", destination: Self.guide).font(.callout)
+                }
+                .blinkTile()
                 if let problem {
                     Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
                 }
-                HStack {
-                    Spacer()
-                    Button("Skip", action: next).disabled(saving)
-                    Button(action: save) {
-                        if saving { ProgressView().controlSize(.small).accessibilityLabel("Saving") } else { Text("Save Key") }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(saving || trimmed.isEmpty)
+                Button(action: save) {
+                    if saving { ProgressView().controlSize(.small).tint(.white).accessibilityLabel("Saving") } else { Text("Save Key") }
                 }
+                .buttonStyle(.pill)
+                .keyboardShortcut(.defaultAction)
+                .disabled(saving || trimmed.isEmpty)
+                .padding(.top, 6)
+                Button("Skip for now", action: next).buttonStyle(.quiet).disabled(saving)
+                Text(OnDeviceChat.problem == nil
+                     ? "Without a key, Blink uses Apple's free AI on this Mac. Add one any time in Settings › Connections."
+                     : "Chat needs a key on this Mac. Add one any time in Settings › Connections.")
+                    .font(.footnote).foregroundStyle(.tertiary).multilineTextAlignment(.center)
             }
         }
         .task { if model.keyStatus == nil { await model.loadKeyStatus() } }
@@ -672,35 +744,72 @@ private struct AIStep: View {
     }
 }
 
-/// The few things that make Blink yours from day one; all optional, all changeable later.
+/// The last step: one choice (open at login), then Blink.
 private struct AboutStep: View {
     @Environment(AppModel.self) private var model
     let finish: () -> Void
     @State private var openAtLogin = true
 
     var body: some View {
-        StepCard(title: "Almost ready", subtitle: "You can change all of this later in Settings.") {
-            #if os(macOS)
-            Toggle("Open Blink when I log in, so my day is ready on the first unlock", isOn: $openAtLogin)
-            #endif
-            Text("Habits and the rest come later: Today shows what's left to set up.")
-                .font(.caption).foregroundStyle(.secondary)
-            HStack {
-                Spacer()
-                Button("Skip") { if openAtLogin { LoginItem.set(true) }; finish() }
+        VStack(spacing: 28) {
+            HeroEyes(mood: .celebrate, size: 0.9)
+            StepCard(title: "You're all set", subtitle: "Your day is waiting in the notch. Habits and the rest come later, from Today.") {
+                #if os(macOS)
+                Toggle("Open Blink when I log in, so my day is ready on the first unlock", isOn: $openAtLogin)
+                    .toggleStyle(.switch)
+                    .blinkTile()
+                #endif
                 Button {
                     if openAtLogin { LoginItem.set(true) }
                     finish()
                 } label: {
-                    if model.refreshing { ProgressView().controlSize(.small).accessibilityLabel("Loading") } else { Text("Open Blink") }
+                    if model.refreshing { ProgressView().controlSize(.small).tint(.white).accessibilityLabel("Loading") } else { Text("Open Blink") }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.pill)
                 .keyboardShortcut(.defaultAction)
                 .disabled(model.refreshing)
+                .padding(.top, 6)
             }
         }
-        // Load this account first (keys, AI status) so the step shows what's really set up.
+        // Load this account first (keys, AI status) so Blink opens on what's really set up.
         .task { await model.refresh() }
+    }
+}
+
+/// Runs Apple's sign-in sheet for the custom "Continue with Apple" pill (what SignInWithAppleButton does inside).
+@MainActor
+private final class AppleSignInRequest: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    private var done: ((Result<ASAuthorization, Error>) -> Void)?
+    private var controller: ASAuthorizationController? // kept alive until Apple answers
+
+    func start(hashedNonce: String, done: @escaping (Result<ASAuthorization, Error>) -> Void) {
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        request.requestedScopes = [.email]
+        request.nonce = hashedNonce
+        let controller = ASAuthorizationController(authorizationRequests: [request])
+        controller.delegate = self
+        controller.presentationContextProvider = self
+        self.done = done
+        self.controller = controller
+        controller.performRequests()
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        finish(.success(authorization))
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        finish(.failure(error))
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        NSApp.keyWindow ?? NSApp.windows.first ?? ASPresentationAnchor()
+    }
+
+    private func finish(_ result: Result<ASAuthorization, Error>) {
+        done?(result)
+        done = nil
+        controller = nil
     }
 }
 
