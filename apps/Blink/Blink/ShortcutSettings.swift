@@ -69,15 +69,16 @@ struct ShortcutSettings: View {
                             .foregroundStyle(.orange)
                     }
                 }
-                DictationWordsField()
+                DictationWordsField(spaces: model.has(.spaces))
             } header: {
                 Text("Dictation")
             } footer: {
-                Text("Press the key twice (or the shortcut), speak, then press it again to type it where your cursor is. Esc drops it. The dictation (microphone) key belongs to macOS. With Groq, the recording goes through \(model.onCloud ? "Blink Cloud" : "your server") to Groq (your key, free tier) and isn't kept; the Mac's own text is used if that fails. Language: General › Language. With fn, set Keyboard › “Press Globe key to” to “Do Nothing” so the emoji picker stays shut, or pick a right-hand key instead.")
+                Text("Press the key twice (or the shortcut), speak, then press it again to type where your cursor is. Esc drops it. With Groq, the recording goes to Groq with your own key and isn't kept; without a key, the Mac writes it.")
             }
 
             Section("All shortcuts") {
-                ForEach(Shortcuts.all) { group in
+                // Pro groups ("Mail (Pro)", "Space canvas (Pro)") only for those who have them.
+                ForEach(Shortcuts.all.filter { model.isPro || !$0.name.hasSuffix("(Pro)") }) { group in
                     Text(group.name).font(.headline).padding(.top, 6).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(group.items) { item in
                         LabeledContent(item.what) { KeysLabel(keys: BlinkShortcut.liveKeys(item.keys)) }
@@ -96,13 +97,14 @@ struct ShortcutSettings: View {
 /// Names and terms dictation should always spell right (people, brands, apps), comma-separated; your Spaces' names
 /// are added on their own.
 private struct DictationWordsField: View {
+    let spaces: Bool
     @AppStorage("dictation.words") private var words = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             TextField("Words to know", text: $words, prompt: Text("Pexilim, Figma, Peush, Expatrio"), axis: .vertical)
                 .lineLimit(1...3)
-            Text("Names and words dictation should spell your way, separated by commas. Your Spaces' names are included automatically.")
+            Text("Names and words dictation should spell your way, separated by commas.\(spaces ? " Your Spaces' names are included automatically." : "")")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
