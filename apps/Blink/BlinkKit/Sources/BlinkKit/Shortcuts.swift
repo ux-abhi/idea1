@@ -36,7 +36,7 @@ public enum Shortcuts {
             ("↑ ↓", "Move through search and clipboard results"),
         ]),
         group("In the window", [
-            ("⌘1 – ⌘7", "Go to the pages in order: Today, Inbox (Pro), Notes, Tasks, Habits & Goals, Needs You, Activity"),
+            ("⌘1 – ⌘8", "Go to the pages in order: Today, Inbox (Pro), Calendar, Notes, Tasks, Habits & Goals, Needs You, Activity"),
             ("⌘L", "Type in the bar at the bottom (not on Space pages)"),
             ("⌘K", "Search notes, tasks, reminders and Spaces"),
             ("⌘R", "Sync now"),
@@ -48,6 +48,7 @@ public enum Shortcuts {
         ]),
         group("Mail (Pro)", [("R", "Reply"), ("E or Delete", "Mark done"), ("⌘⏎", "Send the reply you're reviewing")]),
         group("Notes", [("⌘N", "New note"), ("⌘[ or Esc", "Back to all notes")]),
+        group("Calendar", [("⌘T", "Today"), ("⌘← ⌘→", "Previous or next week (or day)")]),
         group("Space canvas (Pro)", [
             ("Double-click", "Add a card where you click"),
             ("Double-click a card", "Edit it"),

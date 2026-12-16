@@ -27,7 +27,6 @@ struct MainWindow: View {
         var feature: Feature? {
             switch self {
             case .inbox: .mail
-            case .calendar: .calendarPage
             case .money: .money
             // Needs You stays for everyone: a /meet invite waits there for its Touch ID too.
             default: nil

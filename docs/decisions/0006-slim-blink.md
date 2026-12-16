@@ -24,6 +24,7 @@ solid, not a redesign.
 - **Dictation anywhere** (fn twice), with its tidy-up.
 - **Tasks and reminders:** Apple Reminders sync, due and overdue on Today, move unfinished to tomorrow, focus timer.
 - **Notes**, with simple text tidy-up (fix, shorter, clearer).
+- **Calendar page** (owner, 2026-12-16): Apple and Google calendars together in one calendar, as it works today.
 - **Meetings:** book a Google Meet and invite people after Touch ID, from a
   simple form or by asking; connected Apple and Google calendars feed Today and the notch; mark a meeting done.
 - **Habits:** the monthly pixel board and streaks, weekly goals, morning brief and evening recap, mood check-ins.
@@ -49,7 +50,6 @@ These stay in the app but only Blink Pro switches them on:
   site and in About; the two connect later.
 - **Recording meetings** into notes.
 - **Voice commands** (open and quit apps, YouTube, search) and **spoken replies**.
-- **The Calendar page.**
 
 ### 5. AI runs on the person's own key
 Blink never spends Pexilim's AI credits. People connect their own **Groq** account (free to start) for dictation and

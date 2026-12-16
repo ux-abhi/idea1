@@ -7,7 +7,7 @@ public enum Feature: String, CaseIterable, Sendable {
     // Blink Pro
     case mail, bulkMail, spaces, agent, connector
     // Removed for now
-    case content, money, meetingRecording, voiceCommands, spokenReplies, calendarPage
+    case content, money, meetingRecording, voiceCommands, spokenReplies
 
     public var isPro: Bool { [.mail, .bulkMail, .spaces, .agent, .connector].contains(self) }
 

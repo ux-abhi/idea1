@@ -55,8 +55,8 @@
       "name": "In the window",
       "items": [
         {
-          "keys": "⌘1 – ⌘7",
-          "what": "Go to the pages in order: Today, Inbox (Pro), Notes, Tasks, Habits & Goals, Needs You, Activity"
+          "keys": "⌘1 – ⌘8",
+          "what": "Go to the pages in order: Today, Inbox (Pro), Calendar, Notes, Tasks, Habits & Goals, Needs You, Activity"
         },
         {
           "keys": "⌘L",
@@ -119,6 +119,19 @@
         {
           "keys": "⌘[ or Esc",
           "what": "Back to all notes"
+        }
+      ]
+    },
+    {
+      "name": "Calendar",
+      "items": [
+        {
+          "keys": "⌘T",
+          "what": "Today"
+        },
+        {
+          "keys": "⌘← ⌘→",
+          "what": "Previous or next week (or day)"
         }
       ]
     },
