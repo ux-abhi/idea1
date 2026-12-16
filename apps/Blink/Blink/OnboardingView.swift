@@ -43,7 +43,6 @@ struct OnboardingView: View {
                 ProgressView()
             } else {
                 VStack(spacing: 22) {
-                    if step != .welcome { StepDots(current: (dots.firstIndex(of: step) ?? 0) + 1, count: dots.count) }
                     Group {
                         switch step {
                         case .welcome: WelcomeStep {
@@ -62,6 +61,8 @@ struct OnboardingView: View {
                     }
                     .frame(maxWidth: 520)
                     .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                    // Progress sits under the card, where the eye ends after reading the step.
+                    if step != .welcome { StepDots(current: (dots.firstIndex(of: step) ?? 0) + 1, count: dots.count) }
                 }
                 .padding(32)
                 .animation(.smooth, value: step)
@@ -99,16 +100,19 @@ private struct StepDots: View {
 private struct StepCard<Content: View>: View {
     let title: String
     let subtitle: String
+    var centered = false
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: centered ? .center : .leading, spacing: 16) {
+            VStack(alignment: centered ? .center : .leading, spacing: 6) {
                 Text(title).font(.system(.largeTitle, design: .rounded).weight(.semibold))
                 Text(subtitle).foregroundStyle(.secondary)
             }
+            .multilineTextAlignment(centered ? .center : .leading)
             content
         }
+        .frame(maxWidth: centered ? .infinity : nil)
         .padding(24)
         .background(.background, in: .rect(cornerRadius: 24, style: .continuous))
         .shadow(color: .black.opacity(0.06), radius: 20, y: 8)
@@ -177,7 +181,7 @@ private struct ServerStep: View {
 
     var body: some View {
         if let cloud = AppModel.cloud, !ownServer {
-            StepCard(title: "Sign in to Blink", subtitle: "Your tasks, notes and habits sync through Blink Cloud.") {
+            StepCard(title: "Sign in to Blink", subtitle: "Your tasks, notes and habits sync through Blink Cloud.", centered: true) {
                 Button {
                     Task { try? await model.connect(url: cloud.url, key: cloud.key) }
                 } label: {
@@ -188,7 +192,7 @@ private struct ServerStep: View {
                     .font(.caption).foregroundStyle(.secondary)
                 // shortcut: own server kept for development only; remove the link before the public DMG.
                 Button("Use your own server instead") { ownServer = true }
-                    .buttonStyle(.borderless).font(.caption)
+                    .buttonStyle(.borderless).font(.caption).foregroundStyle(.tertiary)
             }
         } else {
             ownServerCard
@@ -358,10 +362,18 @@ private struct AccountStep: View {
 
     var body: some View {
         if model.onCloud {
-            StepCard(title: "Sign in to Blink Cloud", subtitle: "New here? This makes your account. Blink remembers it on this Mac.") {
-                CloudSignIn()
-                Button("Use your own server instead") { Task { await model.useDifferentServer() } }
-                    .buttonStyle(.borderless).font(.callout)
+            VStack(spacing: 20) {
+                BlinkEyes(mood: .morning, blinkTrigger: 0)
+                    .frame(width: 120, height: 52)
+                    .padding(.vertical, 12).padding(.horizontal, 20)
+                    .background(.black, in: .rect(cornerRadius: 22, style: .continuous))
+                    .accessibilityHidden(true)
+                StepCard(title: "Sign in to Blink", subtitle: "New here? Signing in makes your account.", centered: true) {
+                    CloudSignIn()
+                    // shortcut: own server kept for development only; remove the link before the public DMG.
+                    Button("Use your own server instead") { Task { await model.useDifferentServer() } }
+                        .buttonStyle(.borderless).font(.caption).foregroundStyle(.tertiary)
+                }
             }
         } else {
             ownServer
@@ -398,7 +410,7 @@ private struct CloudSignIn: View {
     @FocusState private var codeFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 10) {
             SignInWithAppleButton(.continue) { request in
                 nonce = AppleNonce.make()
                 request.requestedScopes = [.email]
@@ -407,9 +419,10 @@ private struct CloudSignIn: View {
                 finishApple(result)
             }
             .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-            .frame(height: 36)
+            .frame(maxWidth: .infinity).frame(height: 40)
+            .clipShape(.capsule)
             .disabled(working)
-            Text("Blink gets only your email, and you can hide it from us.").font(.caption).foregroundStyle(.secondary)
+            Text("Blink gets only your email, and you can hide it.").font(.caption).foregroundStyle(.secondary)
             if Self.otherWays { otherWaysToSignIn }
             if working { ProgressView().controlSize(.small) }
             if let problem {
