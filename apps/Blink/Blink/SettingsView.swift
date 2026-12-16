@@ -156,7 +156,7 @@ struct ServerSettings: View {
             .confirmationDialog("Sign out of Blink on this Mac?", isPresented: $confirmSignOut) {
                 Button("Sign Out", role: .destructive) { Task { await model.signOut() } }
             } message: {
-                Text("Your tasks, notes, mail and money stay on your server. The chat history on this Mac is cleared.")
+                Text("Your tasks and notes stay on your server. The chat history on this Mac is cleared.")
             }
             Section {
                 LabeledContent("Blink on your server") {
@@ -230,7 +230,7 @@ struct DevicesSettings: View {
                     .accessibilityElement(children: .combine)
                 }
             } footer: {
-                Text("Only the device marked \"Approves red actions\" can confirm sending email, posting or money. Adding another device for that comes with pairing.")
+                Text("Only the device marked \"Approves red actions\" can confirm sending email or other red actions. Adding another device for that comes with pairing.")
             }
             if let problem { Text(problem).foregroundStyle(.orange) }
         }
@@ -403,12 +403,12 @@ struct DaySettings: View {
             Section {
                 AssistantNameField()
             } footer: {
-                Text("What you call your assistant. It answers to this name in chat and voice commands (“Hey \(AssistantName.current), open Figma”) and uses it for itself.")
+                Text("What you call your assistant. It answers to this name in chat and uses it for itself.")
             }
             Section {
                 WritingVoiceRow()
             } footer: {
-                Text("How you write: who you are, your tone, words you never use. Mail replies and Bulk Mail are written in this voice.")
+                Text("How you write: who you are, your tone, words you never use. What Blink writes for you uses this voice.")
             }
             Section {
                 Picker("Appearance", selection: $appearance) {
@@ -541,7 +541,7 @@ struct PrivacySettings: View {
                 @Bindable var model = model
                 Toggle("Show the notch in screenshots and recordings", isOn: $model.notchInRecordings)
             } footer: {
-                Text("Leave recordings off to keep your mail, money and tasks out of screen sharing.")
+                Text("Leave recordings off to keep your tasks and notes out of screen sharing.")
             }
             Section {
                 Toggle("Keep clipboard history (⌃⌥V)", isOn: Binding(get: { !clipboardPaused }, set: { clipboardPaused = !$0 }))
@@ -564,30 +564,32 @@ struct PrivacySettings: View {
             } footer: {
                 Text("The last 50 things you copy and your last 20 chat messages, kept on this Mac only. Passwords from password managers are never kept.")
             }
-            Section {
-                if let problem = model.rulesProblem {
-                    Text(problem).foregroundStyle(.red)
-                } else if model.senderRules.isEmpty {
-                    Text("Nothing yet. When you mark a sender Always or Never Important in Mail, Blink remembers it here.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(model.senderRules) { rule in
-                    LabeledContent {
-                        Button("Forget") { Task { await model.forget(rule) } }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(rule.sender)
-                            Text((rule.important ? "Always important" : "Never important") + (rule.example.flatMap { $0.isEmpty ? nil : " · e.g. “\($0)”" } ?? ""))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            if model.has(.mail) {
+                Section {
+                    if let problem = model.rulesProblem {
+                        Text(problem).foregroundStyle(.red)
+                    } else if model.senderRules.isEmpty {
+                        Text("Nothing yet. When you mark a sender Always or Never Important in Mail, Blink remembers it here.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(model.senderRules) { rule in
+                        LabeledContent {
+                            Button("Forget") { Task { await model.forget(rule) } }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(rule.sender)
+                                Text((rule.important ? "Always important" : "Never important") + (rule.example.flatMap { $0.isEmpty ? nil : " · e.g. “\($0)”" } ?? ""))
+                                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
                         }
                     }
+                } header: {
+                    Text("What Blink has learned")
+                } footer: {
+                    Text("Forget a rule and later mail from that sender is sorted on its own again.")
                 }
-            } header: {
-                Text("What Blink has learned")
-            } footer: {
-                Text("Forget a rule and later mail from that sender is sorted on its own again.")
+                .task { await model.loadSenderRules() }
             }
-            .task { await model.loadSenderRules() }
             Section {
                 DisclosureGroup("What leaves this Mac") {
                     Label("Your next 14 days of meetings: title, time, place and link", systemImage: "calendar")
@@ -595,7 +597,7 @@ struct PrivacySettings: View {
                     Label("Your decisions on cards, and a signature for red ones", systemImage: "checkmark.seal")
                     Label("When you ask Blink: your question with your calendar, tasks, notes, habits and open reminders, sent to the AI through your server",
                           systemImage: "bubble.left")
-                    Label("Dictation and voice commands: the words go to your voice model through your server; the recording itself goes to Groq only if you chose Groq (Settings › Shortcuts), and isn't kept",
+                    Label("Dictation: the words go to your voice model through your server; the recording itself goes to Groq only if you chose Groq (Settings › Shortcuts), and isn't kept",
                           systemImage: "waveform")
                     Label("Never: your fingerprint. Touch ID only unlocks a key that stays in the Secure Enclave", systemImage: "touchid")
                 }

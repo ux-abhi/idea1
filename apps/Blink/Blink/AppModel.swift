@@ -110,7 +110,8 @@ final class AppModel {
     var setupSteps: [SetupStep] {
         SetupStep.all(keys: keyStatus, calendarGranted: calendarAccess == .granted, voicePage: voice.page,
                       mailConnected: mailStates.contains { $0.lastError == nil }, hasAccount: !accounts.isEmpty,
-                      hasHabit: !habits.isEmpty, onDeviceAI: OnDeviceChat.problem == nil)
+                      hasHabit: !habits.isEmpty, onDeviceAI: OnDeviceChat.problem == nil,
+                      without: Set([has(.mail) ? nil : SetupStep.ID.mail, has(.money) ? nil : .money].compactMap { $0 }))
     }
 
     /// Off by default: the notch hides from screenshots, recordings and screen sharing (§36.1). On for demo videos.

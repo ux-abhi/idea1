@@ -1191,6 +1191,10 @@ extension Tokens {
     // While the key check hasn't answered, don't nag about keys.
     #expect(SetupStep.all(keys: nil, calendarGranted: true, voicePage: "", mailConnected: true, hasAccount: true, hasHabit: true)
         .first { $0.id == .aiKey }?.done == true)
+    // Blink Free: no mail or bank-account step for parts it doesn't have.
+    let free = SetupStep.all(keys: nil, calendarGranted: false, voicePage: "", mailConnected: false, hasAccount: false,
+                             hasHabit: false, without: [.mail, .money])
+    #expect(free.map(\.id) == [.aiKey, .calendar, .habit])
 }
 
 @Test func setupLoginIsMadeOnceAndReused() throws {

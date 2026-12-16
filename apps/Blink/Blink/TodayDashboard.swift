@@ -56,7 +56,7 @@ struct TodayView: View {
         }
         if model.serverBehind {
             DashCard("Update your server") {
-                Text("This version of Blink needs the matching update on your server. Sign in with Supabase once; your notes, mail and money stay as they are.")
+                Text("This version of Blink needs the matching update on your server. Sign in with Supabase once; your notes and tasks stay as they are.")
                     .foregroundStyle(.secondary)
                 UpdateServerButton()
             }

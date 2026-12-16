@@ -17,14 +17,15 @@ public struct SetupStep: Identifiable, Equatable, Sendable {
     /// Every step, in the order a new owner should do them. `keys` is Settings › Connections' status per key
     /// ("ok", "missing"…), nil while unknown.
     /// `onDeviceAI`: Apple's free on-device model works here, so a key is an upgrade, not a missing piece.
+    /// `without`: steps for parts this person doesn't have (mail without Pro, money while it's switched off).
     public static func all(keys: [String: String]?, calendarGranted: Bool, voicePage: String, mailConnected: Bool,
-                           hasAccount: Bool, hasHabit: Bool, onDeviceAI: Bool = false) -> [SetupStep] {
+                           hasAccount: Bool, hasHabit: Bool, onDeviceAI: Bool = false, without: Set<ID> = []) -> [SetupStep] {
         // A key counts as there unless the server says it's missing or refused; a provider that's briefly down isn't "no key".
         let ai = keys.map { k in ["groq", "anthropic", "openrouter"].contains { k[$0].map { $0 != "missing" && $0 != "rejected" } ?? false } } ?? true
         // Chat runs on the Mac; mail sorting and drafts run on the server and still need a key there.
         let serverAI = mailConnected
         let aiStep = !onDeviceAI
-            ? SetupStep(id: .aiKey, title: "Add an AI key", detail: "Chat, drafts and sorting need Groq (free) or Claude",
+            ? SetupStep(id: .aiKey, title: "Add an AI key", detail: "Chat and writing need Groq (free) or Claude",
                         symbol: "key", action: "Add Key", destination: "settings:connections", done: ai)
             : serverAI
             ? SetupStep(id: .aiKey, title: "Add a free AI key", detail: "Chat runs on this Mac; mail sorting and drafts need Groq (free) or Claude",
@@ -40,7 +41,7 @@ public struct SetupStep: Identifiable, Equatable, Sendable {
             SetupStep(id: .money, title: "Add a bank account", detail: "See what you have and how long it lasts",
                       symbol: "building.columns", action: "Add Account", destination: "money", done: hasAccount),
             SetupStep(id: .habit, title: "Track a habit", detail: "Streaks that keep you going",
-                      symbol: "checkmark.circle", action: "Add Habit", destination: "tasks", done: hasHabit),
-        ].compactMap { $0 }
+                      symbol: "checkmark.circle", action: "Add Habit", destination: "habits", done: hasHabit),
+        ].filter { !without.contains($0.id) }
     }
 }

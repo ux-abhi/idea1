@@ -124,9 +124,9 @@ private struct WelcomeStep: View {
                 Text("Your assistant in the notch.").font(.title3).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 14) {
-                point("calendar.badge.clock", "Your day, in the notch", "Meetings, tasks and important mail, right when they matter.")
+                point("calendar.badge.clock", "Your day, in the notch", "Meetings, tasks and reminders, right when they matter.")
                 point("lock.shield", "Your data stays yours", "Everything lives on your own server. Not even we can read it.")
-                point("hand.raised", "It asks before acting", "Nothing is sent, booked or posted without your OK.")
+                point("hand.raised", "It asks before acting", "Nothing is sent or booked without your OK.")
             }
             .padding(20)
             .background(.background, in: .rect(cornerRadius: 20, style: .continuous))
@@ -159,7 +159,7 @@ private struct ServerStep: View {
     var body: some View {
         StepCard(title: AppModel.cloud == nil ? "Your own server" : "Where Blink keeps your data",
                  subtitle: AppModel.cloud == nil
-                    ? "Blink keeps your notes, mail and money in your own private space online. Not even we can read them."
+                    ? "Blink keeps your notes and tasks in your own private space online. Not even we can read them."
                     : "Blink Cloud is the quickest start. Your own server keeps everything in a space only you control.") {
             if let cloud = AppModel.cloud {
                 Button {
@@ -284,7 +284,7 @@ private struct CreateServer: View {
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Blink creates your own private server and signs you in. No passwords to make up.", systemImage: "server.rack")
-                Label("Chat works right away, free and on this Mac. Mail sorting and drafts can use a free key later.", systemImage: "sparkles")
+                Label("Chat works right away, free and on this Mac. A free Groq key makes it smarter later.", systemImage: "sparkles")
                 if let problem = installer.problem {
                     Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
                 }
@@ -508,7 +508,7 @@ private struct AboutStep: View {
             #if os(macOS)
             Toggle("Open Blink when I log in, so my day is ready on the first unlock", isOn: $openAtLogin)
             #endif
-            Text("Mail, money accounts and habits come later: Today shows what's left to set up.")
+            Text("Habits and the rest come later: Today shows what's left to set up.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()

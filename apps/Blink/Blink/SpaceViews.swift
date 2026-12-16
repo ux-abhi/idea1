@@ -53,7 +53,10 @@ struct SpaceFilter: View {
     @Binding var selected: String
 
     var body: some View {
-        if !model.spaces.isEmpty {
+        // Spaces are Pro: without them the page always shows everything, even if a filter was saved before.
+        if !model.has(.spaces) {
+            Color.clear.frame(width: 0, height: 0).onAppear { selected = "all" }
+        } else if !model.spaces.isEmpty {
             Picker("Space", selection: $selected) {
                 Text("All Spaces").tag("all")
                 Divider()

@@ -45,7 +45,7 @@ final class NotchModel {
     var evening = false
     /// The open notch shows the clipboard history (⌃⌥V).
     var clipboarding = false
-    /// The open notch shows search (⌃⌥K): notes, tasks, reminders, posts and spaces.
+    /// The open notch shows search (⌃⌥K): notes, tasks, reminders and (with Pro) spaces.
     var searching = false
     /// The open notch shows the /meet invite card.
     var meeting = false
@@ -1748,7 +1748,7 @@ struct SearchPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.5))
-                TextField("Search notes, tasks, reminders, posts and spaces", text: $query)
+                TextField("Search notes, tasks and reminders", text: $query)
                     .textFieldStyle(.plain)
                     .focused($focused)
                     .onSubmit { if results.indices.contains(current) { open(results[current]) } }

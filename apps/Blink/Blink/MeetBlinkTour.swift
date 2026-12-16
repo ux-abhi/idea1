@@ -82,7 +82,7 @@ struct MeetBlinkTour: View {
                     .font(.system(size: 26, weight: .semibold))
                     .tracking(-0.4)
                     .foregroundStyle(.white.opacity(0.85))
-                Text("A small assistant that lives in your notch. It knows your calendar, mail, tasks and money, and it asks before it acts.")
+                Text("A small assistant that lives in your notch. It knows your calendar, tasks, notes and habits, and it asks before it acts.")
                     .font(.system(size: 16))
                     .foregroundStyle(.white.opacity(0.6))
                     .multilineTextAlignment(.center)
@@ -224,7 +224,7 @@ struct MeetBlinkTour: View {
                 line: "When Blink wants to add, move or send something, it shows you first. One press approves. Nothing changes behind your back.",
                 keys: ["⌘", "⏎"]),
         Chapter(kicker: "One bar, every page", title: "Type anywhere\nin the app.",
-                line: "The bar at the bottom of every page knows where you are: spending on Money, tasks on Tasks, notes on Notes, a question anywhere else.",
+                line: "The bar at the bottom of every page knows where you are: tasks on Tasks, notes on Notes, a question anywhere else.",
                 keys: ["⌘", "L"]),
         Chapter(kicker: "Everything you copied", title: "Find it again\nin a second.",
                 line: "Blink keeps what you copy on this Mac, and finds any note, task or reminder as you type. Passwords are never kept.",
