@@ -1778,3 +1778,14 @@ extension Tokens {
         #expect(QuickCommand.suggestions(for: "/", has: none).allSatisfy { !["/spent", "/card", "/notes"].contains($0.name) })
     }
 }
+
+@Suite struct TaskTagsTests {
+    @Test func readsTagsAndPlainTitle() {
+        let title = "Call Sam #Warm about issue #12 #studio #warm"
+        #expect(TaskTags.tags(in: title) == ["warm", "studio"])
+        #expect(TaskTags.plain(title) == "Call Sam about issue #12")
+        #expect(TaskTags.tags(in: "Email # later, #x!") == [])
+        #expect(TaskTags.plain("#home") == "")
+        #expect(TaskInput.parse("#health gym tomorrow").title == "#health gym")
+    }
+}

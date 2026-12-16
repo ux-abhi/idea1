@@ -110,7 +110,11 @@ private struct TasksWidget: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Mark \(task.title) done")
-                            Text(task.title).font(.callout).lineLimit(1)
+                            Text(TaskTags.plain(task.title)).font(.callout).lineLimit(1)
+                            let tags = TaskTags.tags(in: task.title)
+                            if !tags.isEmpty {
+                                Text(tags.map { "#" + $0 }.joined(separator: " ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
                             Spacer(minLength: 4)
                             Text(overdue ? "Overdue" : task.dueAt.map { when($0) } ?? "")
                                 .font(.caption.weight(overdue ? .semibold : .regular))

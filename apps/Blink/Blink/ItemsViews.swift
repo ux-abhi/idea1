@@ -15,15 +15,13 @@ struct TasksView: View {
     @AppStorage("tasks.space") private var spaceFilter = "all"
     /// "all", "tasks" (Blink's own) or "reminders" (Apple Reminders).
     @AppStorage("tasks.kind") private var kindFilter = "all"
+    /// One #tag at a time, or "" for all.
+    @AppStorage("tasks.tag") private var tagFilter = ""
 
     var body: some View {
         let all = openEntries
-        let entries = all.filter { entry in
-            switch entry.kind {
-            case .task: kindFilter == "all" || kindFilter == "tasks"
-            case .reminder: kindFilter == "all" || kindFilter == "reminders"
-            }
-        }
+        let entries = visible(all)
+        let tags = tagCounts(all)
         // Habits moved to Habits & Goals (ADR-0002 §8).
         DashPage("Tasks", summary: "\(entries.count) open") {
             HStack(spacing: 6) {
@@ -38,6 +36,16 @@ struct TasksView: View {
                     .task(id: spaceFilter) {
                         if let space = model.spaces.first(where: { $0.id == spaceFilter }) { await model.loadReminders(for: space) }
                     }
+            }
+            if !tags.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        FilterPill(title: "All tags", on: activeTag(all) == nil) { tagFilter = "" }
+                        ForEach(tags, id: \.tag) { item in
+                            FilterPill(title: "#" + item.tag, count: item.count, on: activeTag(all) == item.tag) { tagFilter = item.tag }
+                        }
+                    }
+                }
             }
             DashCard("Tasks", trailing: entries.isEmpty ? nil : (selecting ? "Cancel" : "Select"),
                      action: { selecting.toggle(); selected = [] }) {
@@ -117,12 +125,7 @@ struct TasksView: View {
             Text("\(selected.count) selected").foregroundStyle(.secondary)
             Button("Select All") {
                 // Only what the filter shows: hidden Apple Reminders must never be swept into a delete.
-                selected = Set(openEntries.filter { entry in
-                    switch entry.kind {
-                    case .task: kindFilter == "all" || kindFilter == "tasks"
-                    case .reminder: kindFilter == "all" || kindFilter == "reminders"
-                    }
-                }.map(\.id))
+                selected = Set(visible(openEntries).map(\.id))
             }
             Spacer()
             Button("Mark Done") {
@@ -140,6 +143,30 @@ struct TasksView: View {
         .background(.bar)
     }
 
+    /// What the kind and tag filters let through.
+    private func visible(_ all: [Entry]) -> [Entry] {
+        let tag = activeTag(all)
+        return all.filter { entry in
+            let kindOK = switch entry.kind {
+            case .task: kindFilter == "all" || kindFilter == "tasks"
+            case .reminder: kindFilter == "all" || kindFilter == "reminders"
+            }
+            return kindOK && (tag.map(entry.tags.contains) ?? true)
+        }
+    }
+
+    /// Each tag on the open rows with how many use it, most used first.
+    private func tagCounts(_ all: [Entry]) -> [(tag: String, count: Int)] {
+        Dictionary(all.flatMap(\.tags).map { ($0, 1) }, uniquingKeysWith: +)
+            .map { (tag: $0.key, count: $0.value) }
+            .sorted { $0.count != $1.count ? $0.count > $1.count : $0.tag < $1.tag }
+    }
+
+    /// The remembered tag, or nil once nothing open uses it any more.
+    private func activeTag(_ all: [Entry]) -> String? {
+        tagFilter.isEmpty || !all.contains(where: { $0.tags.contains(tagFilter) }) ? nil : tagFilter
+    }
+
     private func chosen() -> ([BlinkItem], [AgendaReminder]) {
         (model.openTasks.filter { selected.contains($0.id) }, model.allReminders.filter { selected.contains($0.id) })
     }
@@ -151,6 +178,7 @@ struct TasksView: View {
         let id: String
         let due: Date?
         let group: DueGroup
+        let tags: [String]
     }
 
     private var openEntries: [Entry] {
@@ -158,9 +186,9 @@ struct TasksView: View {
         // One Space: its tasks and the reminders in its own Reminders list.
         let space = model.spaces.first { $0.id == spaceFilter }
         let tasks = model.openTasks.filter { space == nil || $0.spaceID == space?.id }
-            .map { Entry(kind: .task($0), id: $0.id, due: $0.dueAt, group: DueGroup.of($0.dueAt, now: now)) }
+            .map { Entry(kind: .task($0), id: $0.id, due: $0.dueAt, group: DueGroup.of($0.dueAt, now: now), tags: TaskTags.tags(in: $0.title)) }
         let reminders = (space.map { model.spaceReminders[$0.id] ?? [] } ?? model.allReminders).map {
-            Entry(kind: .reminder($0), id: $0.id, due: $0.due, group: DueGroup.of($0.due, now: now))
+            Entry(kind: .reminder($0), id: $0.id, due: $0.due, group: DueGroup.of($0.due, now: now), tags: TaskTags.tags(in: $0.title))
         }
         return (tasks + reminders).sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
     }
@@ -191,10 +219,12 @@ struct TaskRow: View {
                 .strikethrough(task.status == .done)
                 .foregroundStyle(task.status == .done ? .secondary : .primary)
                 .focused($editing)
-                .onSubmit(commit)
-                .onChange(of: editing) { _, now in if !now { commit() } } // clicking away saves too
+                .onSubmit { editing = false }
+                // Editing shows the whole title with its #tags; at rest the tags sit as chips.
+                .onChange(of: editing) { _, now in if now { title = task.title } else { commit() } } // clicking away saves too
 
             Spacer()
+            ForEach(TaskTags.tags(in: task.title), id: \.self) { Tag(text: "#" + $0, tint: .gray) }
             Tag(text: "Task", tint: .blue)
             if showsSpace, let space = model.spaces.first(where: { $0.id == task.spaceID }) {
                 SpaceChip(space: space)
@@ -206,9 +236,11 @@ struct TaskRow: View {
                 Task { await model.save(task.id) }
             }
         }
-        .onAppear { title = task.title }
+        .onAppear { title = TaskTags.plain(task.title) }
         // A title synced from elsewhere replaces the field only if you haven't changed it.
-        .onChange(of: task.title) { old, new in if title == old { title = new } }
+        .onChange(of: task.title) { old, new in
+            if !editing { title = TaskTags.plain(new) } else if title == old { title = new }
+        }
         .contextMenu {
             MoveToSpaceMenu(item: task)
             Button("Delete", role: .destructive) { Task { await model.deleteWithUndo(task) } }
@@ -217,8 +249,8 @@ struct TaskRow: View {
 
     private func commit() {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { title = task.title; return }
-        guard trimmed != task.title else { return }
+        title = TaskTags.plain(trimmed.isEmpty ? task.title : trimmed)
+        guard !trimmed.isEmpty, trimmed != task.title else { return }
         var changed = task
         changed.title = trimmed
         model.edit(changed)

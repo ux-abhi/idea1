@@ -106,8 +106,30 @@ public enum TaskInput {
         // Drop a dangling "at" / "on" / "by" / "due" left where the date was.
         var words = title.split(separator: " ").map(String.init)
         while let last = words.last, ["at", "on", "by", "due"].contains(last.lowercased()) { words.removeLast() }
-        title = words.joined(separator: " ").trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
+        title = words.joined(separator: " ").trimmingCharacters(in: .whitespaces.union(.punctuationCharacters.subtracting(["#"]))) // keep a leading #tag
         // A phrase that is only a date ("tomorrow") keeps the text as the title.
         return (title.isEmpty ? trimmed : title, date)
+    }
+}
+
+/// Tags on a task are #words in its title: "Call Sam #warm #studio" (ADR-0006 step 3).
+public enum TaskTags {
+    /// A tag starts with a letter, so "issue #12" isn't one.
+    private static func tag(_ word: Substring) -> String? {
+        guard word.hasPrefix("#"), let first = word.dropFirst().first, first.isLetter else { return nil }
+        let name = word.dropFirst().prefix { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+        return name.count == word.count - 1 ? name.lowercased() : nil
+    }
+
+    /// The title's tags, lowercased, in order, once each.
+    public static func tags(in title: String) -> [String] {
+        var seen: [String] = []
+        for word in title.split(separator: " ") { if let t = tag(word), !seen.contains(t) { seen.append(t) } }
+        return seen
+    }
+
+    /// The title without its tags.
+    public static func plain(_ title: String) -> String {
+        title.split(separator: " ").filter { tag($0) == nil }.joined(separator: " ")
     }
 }
