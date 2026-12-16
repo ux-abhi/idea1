@@ -27,6 +27,18 @@ struct SettingsRoot: View {
     @Environment(AppModel.self) private var model
     @AppStorage("settings.tab") private var tab: Section = .general
 
+    /// The tabs this person needs (ADR-0006): on Blink Cloud the AI choice is the Groq key in Connections, so no AI tab;
+    /// Devices (approving red actions on another device) only matters with Pro.
+    private var sections: [Section] {
+        Section.allCases.filter { $0 == .usage ? !model.onCloud : $0 == .devices ? model.isPro : true }
+    }
+
+    /// A tab saved earlier that's now hidden opens General.
+    private var shown: Section { sections.contains(tab) ? tab : .general }
+
+    private func title(_ section: Section) -> String { section == .server && model.onCloud ? "Account" : section.title }
+    private func icon(_ section: Section) -> String { section == .server && model.onCloud ? "person.crop.circle" : section.icon }
+
     var body: some View {
         Group {
             if model.locked {
@@ -36,24 +48,24 @@ struct SettingsRoot: View {
                 // tabs to "G…" "S…".
                 VStack(spacing: 0) {
                     HStack(spacing: 2) {
-                        ForEach(Section.allCases, id: \.self) { section in
+                        ForEach(sections, id: \.self) { section in
                             Button { tab = section } label: {
                                 VStack(spacing: 3) {
-                                    Image(systemName: section.icon).font(.title2).frame(height: 24).accessibilityHidden(true) // VoiceOver reads the name, not "gear"
-                                    Text(section.title).font(.caption)
+                                    Image(systemName: icon(section)).font(.title2).frame(height: 24).accessibilityHidden(true) // VoiceOver reads the name, not "gear"
+                                    Text(title(section)).font(.caption)
                                 }
                                 .frame(minWidth: 64).padding(.vertical, 6).padding(.horizontal, 4)
-                                .foregroundStyle(tab == section ? Color.accentColor : .secondary)
-                                .glassEffect(tab == section ? .regular : .identity, in: .rect(cornerRadius: 10)) // glass on the picked tab only
+                                .foregroundStyle(shown == section ? Color.accentColor : .secondary)
+                                .glassEffect(shown == section ? .regular : .identity, in: .rect(cornerRadius: 10)) // glass on the picked tab only
                                 .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityAddTraits(tab == section ? .isSelected : [])
+                            .accessibilityAddTraits(shown == section ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 8)
                     Divider()
-                    switch tab {
+                    switch shown {
                     case .general:
                         Form {
                             DaySettings()
@@ -108,7 +120,8 @@ struct ServerSettings: View {
 
     var body: some View {
         Form {
-            if let ref = model.pausedProject {
+            // Blink Cloud is an account, not a server: no host, setup login, server updates or server switching.
+            if !model.onCloud, let ref = model.pausedProject {
                 Section {
                     Label("Your free server is asleep. Supabase pauses free servers after a week without use; your data is safe.",
                           systemImage: "moon.zzz")
@@ -117,7 +130,7 @@ struct ServerSettings: View {
                     Text("On the page that opens, click Restore. It takes a minute or two, then Blink connects again.")
                 }
             }
-            LabeledContent("Server", value: model.server?.config.host ?? "–")
+            if !model.onCloud { LabeledContent("Server", value: model.server?.config.host ?? "–") }
             LabeledContent("Signed in as", value: model.email ?? "–")
             LabeledContent("Last sync") {
                 if let lastSync = model.lastSync {
@@ -128,7 +141,7 @@ struct ServerSettings: View {
             }
             // The login Blink made during setup: needed only to sign in on another Mac or after a reinstall.
             // Only when it's the login of this server (a different server signed in by hand has its own).
-            if let login = model.savedLogin, model.email == nil || model.email == login.email {
+            if !model.onCloud, let login = model.savedLogin, model.email == nil || model.email == login.email {
                 Section {
                     LabeledContent("Email") { Text(login.email).textSelection(.enabled) }
                     LabeledContent("Password") {
@@ -156,19 +169,22 @@ struct ServerSettings: View {
             .confirmationDialog("Sign out of Blink on this Mac?", isPresented: $confirmSignOut) {
                 Button("Sign Out", role: .destructive) { Task { await model.signOut() } }
             } message: {
-                Text("Your tasks and notes stay on your server. The chat history on this Mac is cleared.")
+                Text(model.onCloud ? "Your tasks and notes stay in your Blink account. The chat history on this Mac is cleared."
+                                   : "Your tasks and notes stay on your server. The chat history on this Mac is cleared.")
             }
-            Section {
-                LabeledContent("Blink on your server") {
-                    Text(model.serverBehind ? "An update is ready" : "Up to date").foregroundStyle(model.serverBehind ? .orange : .secondary)
+            if !model.onCloud {
+                Section {
+                    LabeledContent("Blink on your server") {
+                        Text(model.serverBehind ? "An update is ready" : "Up to date").foregroundStyle(model.serverBehind ? .orange : .secondary)
+                    }
+                    if model.serverBehind { UpdateServerButton() }
+                } footer: {
+                    Text("After Blink updates, your server may need its matching update. Blink asks you to sign in with Supabase each time and never keeps that sign-in.")
                 }
-                if model.serverBehind { UpdateServerButton() }
-            } footer: {
-                Text("After Blink updates, your server may need its matching update. Blink asks you to sign in with Supabase each time and never keeps that sign-in.")
-            }
-            Section("Advanced") {
-                Button("Use a Different Server…") { confirmSwitch = true }
-                Button("Restart Setup…") { confirmRestart = true }
+                Section("Advanced") {
+                    Button("Use a Different Server…") { confirmSwitch = true }
+                    Button("Restart Setup…") { confirmRestart = true }
+                }
             }
         }
         .formStyle(.grouped)
@@ -298,7 +314,7 @@ struct CalendarSettings: View {
         } header: {
             Text("Calendar")
         } footer: {
-            Text("All-day events and ones you've declined are left out. The next 14 days are copied to your server for your other devices.")
+            Text("All-day events and ones you've declined are left out. The next 14 days are copied to \(model.onCloud ? "your Blink account" : "your server") for your other devices.")
         }
     }
 }
@@ -405,10 +421,13 @@ struct DaySettings: View {
             } footer: {
                 Text("What you call your assistant. It answers to this name in chat and uses it for itself.")
             }
-            Section {
-                WritingVoiceRow()
-            } footer: {
-                Text("How you write: who you are, your tone, words you never use. What Blink writes for you uses this voice.")
+            // The writing voice shapes the drafts Mail writes (Pro); Free has nothing that uses it.
+            if model.has(.mail) {
+                Section {
+                    WritingVoiceRow()
+                } footer: {
+                    Text("How you write: who you are, your tone, words you never use. What Blink writes for you uses this voice.")
+                }
             }
             Section {
                 Picker("Appearance", selection: $appearance) {
@@ -595,14 +614,22 @@ struct PrivacySettings: View {
                     Label("Your next 14 days of meetings: title, time, place and link", systemImage: "calendar")
                     Label("This Mac's name and your time zone", systemImage: "laptopcomputer")
                     Label("Your decisions on cards, and a signature for red ones", systemImage: "checkmark.seal")
-                    Label("When you ask Blink: your question with your calendar, tasks, notes, habits and open reminders, sent to the AI through your server",
-                          systemImage: "bubble.left")
-                    Label("Dictation: the words go to your voice model through your server; the recording itself goes to Groq only if you chose Groq (Settings › Shortcuts), and isn't kept",
-                          systemImage: "waveform")
+                    if model.onCloud {
+                        Label("When you ask Blink: answered on this Mac, or with your Groq key your question and the day it needs go to Groq through Blink Cloud",
+                              systemImage: "bubble.left")
+                        Label("Dictation: written on this Mac; with your Groq key the words go to Groq through Blink Cloud to be tidied, and the recording only if you chose Groq (Settings › Shortcuts). The recording isn't kept",
+                              systemImage: "waveform")
+                    } else {
+                        Label("When you ask Blink: your question with your calendar, tasks, notes, habits and open reminders, sent to the AI through your server",
+                              systemImage: "bubble.left")
+                        Label("Dictation: the words go to your voice model through your server; the recording itself goes to Groq only if you chose Groq (Settings › Shortcuts), and isn't kept",
+                              systemImage: "waveform")
+                    }
                     Label("Never: your fingerprint. Touch ID only unlocks a key that stays in the Secure Enclave", systemImage: "touchid")
                 }
             } footer: {
-                Text("Everything goes only to your own server, never to Pexilim.")
+                Text(model.onCloud ? "Your tasks, notes and habits are kept in your Blink Cloud account, private to you and never sold."
+                                   : "Everything goes only to your own server, never to Pexilim.")
             }
         }
         .formStyle(.grouped)
@@ -631,7 +658,7 @@ struct AssistantNameField: View {
         LabeledContent("Name") {
             HStack {
                 if let problem { Text(problem).font(.caption).foregroundStyle(.orange) }
-                else if !model.capsLoaded { Text("Connecting to your server…").font(.caption).foregroundStyle(.secondary) }
+                else if !model.capsLoaded { Text(model.onCloud ? "Connecting…" : "Connecting to your server…").font(.caption).foregroundStyle(.secondary) }
                 TextField("Name", text: $typed, prompt: Text(AssistantName.standard))
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)

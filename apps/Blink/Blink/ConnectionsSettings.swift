@@ -110,10 +110,16 @@ struct ConnectionsSettings: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                // Blink Cloud: the person's own free Groq key is the one AI choice (ADR-0006 §5), so it sits up front.
+                if model.onCloud, let groq = aiKeys.first(where: { $0.id == "groq" }) { row(groq) }
             } header: {
                 Text("AI brain")
             } footer: {
-                Text("Blink answers on this Mac for free. API keys are under Advanced.")
+                if model.onCloud {
+                    Text("Blink answers on this Mac for free. Your own free Groq key adds stronger answers and dictation. [How to get a key](https://blinkk.app/docs/groq)")
+                } else {
+                    Text("Blink answers on this Mac for free. API keys are under Advanced.")
+                }
             }
             if model.has(.mail) {
                 Section {
@@ -153,14 +159,21 @@ struct ConnectionsSettings: View {
             } header: {
                 Text("Calendar")
             } footer: {
-                Text("Blink only creates the meetings you approve with Touch ID. The access stays on your server.")
+                Text("Blink only creates the meetings you approve with Touch ID. The access stays \(model.onCloud ? "in your Blink account" : "on your server").")
             }
+            // Blink Cloud has no other AI keys or image tools (ADR-0006): no Advanced, only the connector with Pro.
+            if model.onCloud {
+                #if os(macOS)
+                if model.has(.connector) { connectorSection }
+                #endif
+            } else {
             Section {
                 Toggle("Show advanced settings", isOn: $advanced)
             } footer: {
                 Text("API keys for other AI services, image tools, and using Blink from other apps.")
             }
-            if advanced {
+            }
+            if advanced && !model.onCloud {
                 Section {
                     ForEach(aiKeys) { row($0) }
                 } header: {
@@ -172,17 +185,7 @@ struct ConnectionsSettings: View {
                     ForEach(otherKeys) { row($0) }
                 }
                 #if os(macOS)
-                if model.has(.connector) {
-                Section {
-                    connectRow(.chatGPT, about: "Ask ChatGPT about your day, tasks and mail")
-                    connectRow(.claude, about: "Ask Claude about your day, tasks and mail")
-                    ConnectorLinks()
-                } header: {
-                    Text("Use Blink in other apps")
-                } footer: {
-                    Text("Each app gets a private link. It can read your day, mail summaries and Spaces, add tasks, notes, table rows and bulk mail contacts, and write bulk mails for you to review; never send or delete.")
-                }
-                }
+                if model.has(.connector) { connectorSection }
                 #endif
                 if oneClick {
                     Section("Your own Google app") { row(googleApp); googleCallback }
@@ -192,7 +195,7 @@ struct ConnectionsSettings: View {
             if failed || problem != nil {
                 Section {
                     HStack {
-                        Text(problem ?? "Couldn't reach your server.").foregroundStyle(.orange)
+                        Text(problem ?? (model.onCloud ? "Couldn't reach Blink Cloud." : "Couldn't reach your server.")).foregroundStyle(.orange)
                         Spacer()
                         if checking { ProgressView().controlSize(.small) }
                         Button("Try Again") { Task { await check() } }.disabled(checking)
@@ -230,6 +233,18 @@ struct ConnectionsSettings: View {
     }
 
     #if os(macOS)
+    private var connectorSection: some View {
+        Section {
+            connectRow(.chatGPT, about: "Ask ChatGPT about your day, tasks and mail")
+            connectRow(.claude, about: "Ask Claude about your day, tasks and mail")
+            ConnectorLinks()
+        } header: {
+            Text("Use Blink in other apps")
+        } footer: {
+            Text("Each app gets a private link. It can read your day, mail summaries and Spaces, add tasks, notes, table rows and bulk mail contacts, and write bulk mails for you to review; never send or delete.")
+        }
+    }
+
     private func connectRow(_ app: ConnectorApp, about: String) -> some View {
         LabeledContent {
             Button("Connect…") { connectingApp = app }
@@ -374,7 +389,7 @@ private struct KeySheet: View {
             .formStyle(.grouped)
             if let problem { Text(problem).foregroundStyle(.orange).font(.callout) }
             HStack {
-                Text("Saved encrypted on your server. It can't be shown again.").font(.caption).foregroundStyle(.secondary)
+                Text(model.onCloud ? "Saved encrypted in your Blink account. It can't be shown again." : "Saved encrypted on your server. It can't be shown again.").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel", role: .cancel, action: done).keyboardShortcut(.cancelAction)
                 Button("Save") { Task { await save() } }
@@ -392,7 +407,7 @@ private struct KeySheet: View {
     }
 
     private func save() async {
-        guard let server = model.server else { problem = "Connect to your server first."; return }
+        guard let server = model.server else { problem = model.onCloud ? "Sign in to Blink first." : "Connect to your server first."; return }
         saving = true
         defer { saving = false }
         do {
