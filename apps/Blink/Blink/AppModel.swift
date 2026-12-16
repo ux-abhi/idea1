@@ -383,7 +383,18 @@ final class AppModel {
     }
 
     // shortcut: own server counts as Pro and Blink Cloud as Free until the Paddle subscription lands; read the plan from the server then.
-    var isPro: Bool { !onCloud }
+    var isPro: Bool { !onCloud || previewPro }
+
+    /// Development builds can try Pro on Blink Cloud (Settings › Account) before payment exists; release builds never.
+    var previewPro: Bool = {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "pro.preview")
+        #else
+        false
+        #endif
+    }() {
+        didSet { UserDefaults.standard.set(previewPro, forKey: "pro.preview") }
+    }
 
     /// Whether this person has a part of Blink (ADR-0006): Pro parts with Pro, removed parts never.
     func has(_ feature: Feature) -> Bool { feature.isOn(pro: isPro) }

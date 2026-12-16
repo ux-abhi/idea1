@@ -109,6 +109,31 @@ enum RestStyle: String, CaseIterable, Identifiable {
     static var current: RestStyle { RestStyle(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .ears }
 }
 
+/// Blink Pro on a Blink Cloud account: what it adds, and (development builds only) a switch to try it before payment exists.
+private struct ProSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Section {
+            LabeledContent("Your plan", value: model.isPro ? "Blink Pro" : "Blink Free")
+            if !model.isPro {
+                Label("Mail and Bulk Mail", systemImage: "envelope")
+                Label("Spaces: boards, tables and your CRM", systemImage: "square.grid.2x2")
+                Label("The AI agent and the Claude connector", systemImage: "sparkles")
+                Label("More storage", systemImage: "externaldrive")
+                // shortcut: no payment yet; point this at Paddle checkout once the plan and price are settled.
+                Text("Blink Pro is coming soon.").foregroundStyle(.secondary)
+            }
+            #if DEBUG
+            Toggle("Preview Pro on this Mac (development)", isOn: $model.previewPro)
+            #endif
+        } header: {
+            Text("Blink Pro")
+        }
+    }
+}
+
 struct ServerSettings: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -131,6 +156,7 @@ struct ServerSettings: View {
                 }
             }
             if !model.onCloud { LabeledContent("Server", value: model.server?.config.host ?? "–") }
+            if model.onCloud { ProSection() }
             LabeledContent("Signed in as", value: model.email ?? "–")
             LabeledContent("Last sync") {
                 if let lastSync = model.lastSync {
