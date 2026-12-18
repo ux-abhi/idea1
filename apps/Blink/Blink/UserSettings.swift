@@ -441,6 +441,13 @@ private struct AboutPage: View {
             Section {
                 Link("blinkk.app", destination: URL(string: "https://blinkk.app")!)
             }
+            if let url = Coffee.url {
+                Section {
+                    Link("Buy Me a Coffee", destination: url)
+                } footer: {
+                    Text("Blink is free. If you enjoy it, a coffee says thanks. It doesn't change anything in the app.")
+                }
+            }
         }
         .formStyle(.grouped)
     }

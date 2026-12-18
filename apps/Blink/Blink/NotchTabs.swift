@@ -89,6 +89,7 @@ struct NotchTabsView: View {
         switch tabs.contains(tab) ? tab : .today { // a tab hidden in Settings opens Today
         case .today:
             ScrollView {
+                CoffeeCard()
                 NotchWidgetsView(app: app) // the Today tab is its widgets (design: Widgets for the notch)
             }
             .scrollIndicators(.automatic)
