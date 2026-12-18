@@ -33,12 +33,12 @@ struct CoffeeCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Enjoying Blink?").font(.headline)
-                Text("It's free. If it makes your day easier, you can buy me a coffee.")
+                Text("Blink is free and made by one designer. If it makes your day easier, you can support it.")
                     .font(.caption).foregroundStyle(.white.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 4)
-            Link("Buy a Coffee", destination: url)
+            Link("Support Blink", destination: url)
                 .simultaneousGesture(TapGesture().onEnded { gave = true; close() })
                 .font(.callout.weight(.semibold)).foregroundStyle(.black)
                 .padding(.horizontal, 12).padding(.vertical, 5)

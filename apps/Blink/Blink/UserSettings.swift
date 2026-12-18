@@ -449,9 +449,9 @@ private struct AboutPage: View {
             }
             if let url = Coffee.url {
                 Section {
-                    Link("Buy Me a Coffee", destination: url)
+                    Link("Support Blink", destination: url)
                 } footer: {
-                    Text("Blink is free. If you enjoy it, a coffee says thanks. It doesn't change anything in the app.")
+                    Text("Blink is free. If you enjoy it, your support keeps it going. It doesn't change anything in the app.")
                 }
             }
         }
