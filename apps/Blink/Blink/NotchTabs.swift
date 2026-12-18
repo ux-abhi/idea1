@@ -834,15 +834,13 @@ private struct HabitHistoryView: View {
     }
 }
 
-/// A grid of habit emojis: one click picks and closes. More… opens the Mac's emoji picker for any other; Use Letter
-/// goes back to the first letter.
+/// A grid of habit emojis: one click picks and closes. Any other can be typed or pasted; Use Letter goes back to the
+/// first letter.
 private struct IconEditor: View {
     let current: String?
     let save: (String?) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var more = false
     @State private var text = ""
-    @FocusState private var focused: Bool
 
     static let common = ["💧", "🏃", "🚶", "🧘", "💪", "📚", "✍️", "🧠", "😴", "🛏️", "🦷", "💊",
                          "🥗", "🍎", "☕️", "🚭", "📵", "💰", "🧹", "🌱", "☀️", "🎸", "🎨", "🙏"]
@@ -861,14 +859,13 @@ private struct IconEditor: View {
                 }
             }
             HStack {
-                if more {
-                    // The Mac's picker types into this box; the emoji picked there is saved at once.
-                    TextField("", text: $text).textFieldStyle(.roundedBorder).frame(width: 44).focused($focused)
-                        .onChange(of: text) { _, new in if let last = new.last { pick(String(last)) } }
-                        .accessibilityLabel("Emoji")
-                } else {
-                    Button("More…") { more = true; focused = true; NSApp.orderFrontCharacterPalette(nil) }
-                }
+                // Any other emoji: typed or pasted here. Blink never opens the Mac's emoji window itself: that window
+                // stays tied to the app and pops back up whenever Blink becomes active (Settings, onboarding).
+                TextField("Other", text: $text, prompt: Text("Other"))
+                    .textFieldStyle(.roundedBorder).frame(width: 64)
+                    .onChange(of: text) { _, new in if let last = new.last, !last.isASCII { pick(String(last)) } }
+                    .help("Type or paste any emoji")
+                    .accessibilityLabel("Other emoji")
                 Spacer()
                 Button("Use Letter") { save(nil); dismiss() }
             }
