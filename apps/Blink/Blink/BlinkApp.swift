@@ -97,6 +97,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startNotch(model)
             model.settingsOpener = { [weak self] in self?.showSettings() }
             model.onboardingOpener = { [weak self] in self?.showOnboarding() }
+            // Blink for Users opens at login unless someone turns it off: set once, the first time it runs, so turning it
+            // off in Settings (or System Settings › Login Items) sticks.
+            if !UserDefaults.standard.bool(forKey: "user.loginItem.defaulted") {
+                UserDefaults.standard.set(true, forKey: "user.loginItem.defaulted")
+                LoginItem.set(true)
+            }
             Task {
                 await model.load()
                 if model.needsAccount || !UserDefaults.standard.bool(forKey: "user.onboarding.done") { showOnboarding() }

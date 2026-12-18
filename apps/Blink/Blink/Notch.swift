@@ -482,6 +482,8 @@ final class NotchController {
         case .due: "due"
         }
         guard spoken[cue.id, default: []].insert(kind).inserted else { return }
+        // A meeting or reminder coming up: one chime, the first time it shows (Blink for Users).
+        if AppModel.isNotchEdition { app.play(.ready, enabledBy: AppModel.notchSoundKey) }
         switch cue {
         case .headsUp, .dueSoon: if model.level == .rest { show(.peek, closingAfter: 8) }
         // P0: open without focus; closes 5 min later or on a click elsewhere.
@@ -787,6 +789,7 @@ final class NotchController {
     func open() {
         guard !showLockInstead(), model.level != .open, let panel else { return }
         previousApp = NSWorkspace.shared.frontmostApplication
+        if AppModel.isNotchEdition { app.play(.open, enabledBy: AppModel.notchSoundKey) }
         set(.open)
         Task { await app.loadActions() }
         panel.allowsKey = true
@@ -849,6 +852,7 @@ final class NotchController {
     func close() {
         guard let panel else { return }
         autoClose?.cancel()
+        if AppModel.isNotchEdition, model.level == .open { app.play(.close, enabledBy: AppModel.notchSoundKey) }
         set(.rest)
         // Finished while the notch was open: say it now, once it has closed.
         if !notices.isEmpty {

@@ -347,12 +347,21 @@ private struct WidgetsPage: View {
             Section {
                 List {
                     ForEach(all) { widget in
-                        Toggle(isOn: Binding(get: { NotchWidget.shown(raw).contains(widget) }, set: { on in
-                            var shown = NotchWidget.shown(raw).filter { $0 != widget }
-                            if on { shown.insert(widget, at: min(all.firstIndex(of: widget) ?? shown.count, shown.count)) }
-                            raw = shown.map(\.rawValue).joined(separator: ",")
-                        })) {
-                            Label(widget.title, systemImage: widget.icon)
+                        VStack(alignment: .leading, spacing: 8) { // one row per widget, so drag still moves the pair
+                            Toggle(isOn: Binding(get: { NotchWidget.shown(raw).contains(widget) }, set: { on in
+                                var shown = NotchWidget.shown(raw).filter { $0 != widget }
+                                if on { shown.insert(widget, at: min(all.firstIndex(of: widget) ?? shown.count, shown.count)) }
+                                raw = shown.map(\.rawValue).joined(separator: ",")
+                            })) {
+                                Label(widget.title, systemImage: widget.icon)
+                            }
+                            .toggleStyle(.switch)
+                            // How it looks in the notch, faded while it's off.
+                            NotchWidgetPreview(widget: widget)
+                                .frame(maxWidth: widget.isSmall ? 270 : 540, alignment: .leading)
+                                .opacity(NotchWidget.shown(raw).contains(widget) ? 1 : 0.35)
+                                .padding(.bottom, 10)
+                                .accessibilityHidden(true)
                         }
                     }
                     .onMove { from, to in
@@ -363,7 +372,7 @@ private struct WidgetsPage: View {
                     }
                 }
             } footer: {
-                Text("Widgets show in the Today tab when they have something to show. Drag to change the order; two small ones share a row. Music asks once to see what Music or Spotify is playing.")
+                Text("Widgets show in the Today tab when they have something to show. Drag to change the order; two small ones share a row. Music asks once to see what Music or Spotify is playing, and Weather asks once for your location.")
             }
         }
         .formStyle(.grouped)

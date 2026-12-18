@@ -16,5 +16,10 @@
 		<string>com.spotify.client</string>
 		<string>com.apple.Notes</string>
 	</array>
+	<!-- The Weather widget (Weather.swift): Apple Weather, near the Mac's approximate location. macOS asks first. -->
+	<key>com.apple.developer.weatherkit</key>
+	<true/>
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
 </dict>
 </plist>

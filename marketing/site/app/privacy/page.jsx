@@ -34,6 +34,7 @@ export default function PrivacyPage() {
           <tbody>
           <tr><th scope="row">Your Mac</th><td>Pocket: your last 50 copies and the files you drop on the notch. Items that password managers mark as concealed are never recorded, and Pocket is never sent to any AI or server. Also your habits, timers, eye style and settings. Your Groq key and Google sign-in are kept in your Mac's Keychain.</td></tr>
           <tr><th scope="row">Apple Reminders, Notes and Calendar</th><td>To-dos you add in Blink are reminders in Apple Reminders. Notes you write are notes in Apple Notes, in a folder called Blink. Blink reads your calendars on this Mac to show what's next. macOS asks your permission for each, and you can turn any of them off in System Settings › Privacy &amp; Security. If you use iCloud, Apple syncs them under your agreement with Apple.</td></tr>
+          <tr><th scope="row">Apple Weather (optional)</th><td>If the Weather widget is on, your Mac's approximate location is sent to Apple's weather service to get the forecast. Blink doesn't save your location, and Pexilim never sees it.</td></tr>
           <tr><th scope="row">Groq (optional)</th><td>If you add a Groq key, the recording you dictate, or the question you ask, is sent from your Mac to Groq with your key, and the text or answer comes back. So Blink can answer about your day, each question also carries the time, today's events, your open to-dos and reminders (titles and times only), the last few messages of the conversation and any text you asked about. Groq handles it under your account's terms with Groq. Without a key, Blink uses Apple's model on your Mac and nothing leaves it.</td></tr>
           <tr><th scope="row">Google (optional)</th><td>If you connect Google Calendar, Blink shows its events in the notch and books the Google Meet calls you ask for. See <a href="#google">Google Calendar</a> below.</td></tr>
           <tr><th scope="row">Music and Spotify</th><td>If you allow it, Blink asks Music or Spotify on your Mac what's playing, to show it in the notch. Nothing about it leaves your Mac.</td></tr>
@@ -47,7 +48,7 @@ export default function PrivacyPage() {
 
         <h2 id="security">How your data is protected</h2>
         <ul>
-          <li><strong>Encrypted in transit:</strong> every connection Blink makes, to Google, Groq and our account server, uses TLS (HTTPS).</li>
+          <li><strong>Encrypted in transit:</strong> every connection Blink makes, to Google, Groq, Apple Weather and our account server, uses TLS (HTTPS).</li>
           <li><strong>Kept in Apple's protections:</strong> your Groq key and Google access are in the macOS Keychain, on this Mac only. Reminders, Notes and Calendar are protected by macOS and, if you use it, by iCloud.</li>
           <li><strong>Least access:</strong> Blink asks Google only for <code>calendar.events</code> and your sign-in identity and email address, and macOS asks you before Blink can use your calendars, reminders, Notes, Music or the microphone.</li>
           <li><strong>No human access:</strong> nobody at Pexilim can see your to-dos, notes, calendar, Google data or questions. We don't receive them.</li>

@@ -1122,20 +1122,32 @@ final class AppModel {
 
     /// Sounds for what Blink does from the notch: an action done, a job ready, something that failed.
     static let notchSoundKey = "sound.notch"
-    enum Sound: String { case done = "Pop", ready = "Ping", failed = "Basso" }
-    private var lastSound = ContinuousClock.now - .seconds(1)
+    /// Blink for Users adds the quiet ones: the notch opening and closing, a tap for small actions, the timer's start.
+    enum Sound: String {
+        case done = "Pop", ready = "Ping", failed = "Basso", open = "Tink", close = "Bottle", tap = "Morse"
+        var volume: Float {
+            switch self {
+            case .open, .close, .tap: 0.25 // heard often: kept soft
+            default: 1
+            }
+        }
+    }
+    private var lastSound: [Sound: ContinuousClock.Instant] = [:]
 
     private func playFinishSound() { play(.done, enabledBy: Self.finishSoundKey) }
 
-    /// One system sound, if its setting is on; never two within half a second (ticking a task off in the notch is
-    /// both "finished" and "done in the notch").
+    /// One system sound, if its setting is on; never the same one twice within half a second (ticking a task off in
+    /// the notch is both "finished" and "done in the notch").
     // shortcut: plays during a Focus too (macOS has no Focus check without the Focus Status permission); add it if
     // the owner hears Blink in a Focus.
     func play(_ sound: Sound, enabledBy key: String) {
         #if os(macOS)
-        guard UserDefaults.standard.object(forKey: key) as? Bool ?? true, lastSound.duration(to: .now) > .milliseconds(500) else { return }
-        lastSound = .now
-        NSSound(named: sound.rawValue)?.play()
+        guard UserDefaults.standard.object(forKey: key) as? Bool ?? true,
+              lastSound[sound].map({ $0.duration(to: .now) > .milliseconds(500) }) ?? true else { return }
+        lastSound[sound] = .now
+        guard let player = NSSound(named: sound.rawValue)?.copy() as? NSSound else { return } // a copy: the same sound can overlap
+        player.volume = sound.volume
+        player.play()
         #endif
     }
 
@@ -1344,7 +1356,7 @@ final class AppModel {
         let wasMilestone = progress(habit).isMilestone
         if Self.isNotchEdition {
             habitAnswers[habit.id, default: [:]][day] = answer // saved on the Mac (habitAnswers didSet)
-            if answer == .done { playFinishSound() }
+            if answer == .done { playFinishSound() } else if answer != nil { play(.tap, enabledBy: Self.notchSoundKey) }
             if answer == .done && !wasMilestone && progress(habit).isMilestone { celebrations += 1 }
             return
         }
@@ -1368,21 +1380,25 @@ final class AppModel {
     func startTimer(minutes: Double) { begin(.timer(minutes: minutes)) }
 
     func pauseTimer() {
+        if Self.isNotchEdition { play(.tap, enabledBy: Self.notchSoundKey) }
         timer?.pause(now: .now)
         timerWatch?.cancel()
     }
 
     func resumeTimer() {
+        if Self.isNotchEdition { play(.tap, enabledBy: Self.notchSoundKey) }
         timer?.resume(now: .now)
         watchTimer()
     }
 
     func addToTimer(minutes: Double) {
+        if Self.isNotchEdition { play(.tap, enabledBy: Self.notchSoundKey) }
         timer?.add(minutes: minutes)
         watchTimer()
     }
 
     func stopTimer() {
+        if Self.isNotchEdition, timer != nil { play(.close, enabledBy: Self.notchSoundKey) }
         timerWatch?.cancel()
         timer = nil
         finishedTimer = nil
@@ -1397,6 +1413,7 @@ final class AppModel {
     func dismissFinishedTimer() { finishedTimer = nil }
 
     private func begin(_ new: FocusTimer) {
+        if Self.isNotchEdition { play(.ready, enabledBy: Self.notchSoundKey) } // started
         finishedTimer = nil
         timer = new
         watchTimer()

@@ -7,11 +7,16 @@ import SwiftUI
 /// One family: same corner, same label row. A widget with nothing to show stays out of the way. The habit summary
 /// lives at the top of the Habits tab instead.
 enum NotchWidget: String, CaseIterable, Identifiable {
-    case meeting, music, reminder, todo, mac
+    case meeting, weather, music, reminder, todo, mac
     var id: Self { self }
+    /// Weather is Blink for Users only: the owner's Blink has no WeatherKit entitlement.
+    static var allCases: [NotchWidget] {
+        AppModel.isNotchEdition ? [.meeting, .weather, .music, .reminder, .todo, .mac] : [.meeting, .music, .reminder, .todo, .mac]
+    }
     var title: String {
         switch self {
         case .meeting: "Next meeting"
+        case .weather: "Weather"
         case .music: "Music"
         case .todo: "Next to-do"
         case .reminder: "Next reminder"
@@ -21,6 +26,7 @@ enum NotchWidget: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .meeting: "video.fill"
+        case .weather: "cloud.sun.fill"
         case .music: "music.note"
         case .todo: "checkmark.square.fill"
         case .reminder: "bell.fill"
@@ -30,6 +36,7 @@ enum NotchWidget: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .meeting: .green
+        case .weather: .cyan
         case .music: .pink
         case .todo: .orange
         case .reminder: .orange
@@ -37,7 +44,7 @@ enum NotchWidget: String, CaseIterable, Identifiable {
         }
     }
     /// Half-width tiles; the meeting and the Mac strip take a whole row.
-    var isSmall: Bool { self == .music || self == .todo || self == .reminder }
+    var isSmall: Bool { self == .weather || self == .music || self == .todo || self == .reminder }
 
     /// Settings › Widgets: the shown ones in order, as "meeting,habits,…"; unknown names are ignored.
     static let key = "notch.widgets"
@@ -111,7 +118,7 @@ struct NotchWidgetsView: View {
         NotchWidget.shown(raw).filter { widget in
             switch widget {
             case .meeting: nextMeeting != nil
-            case .mac: true
+            case .mac, .weather: true
             case .music: true // always, with what the player is doing
             case .todo: nextTodo != nil
             case .reminder: nextReminder != nil
@@ -157,8 +164,37 @@ struct NotchWidgetsView: View {
         case .music: MusicWidget(state: music) { music = await NowPlaying.current() }
         case .todo: if let first = nextTodo { TodoWidget(todo: first, count: app.todos.count) { Task { await app.complete(id: first.id) } } }
         case .reminder: if let nextReminder { ReminderWidget(app: app, todo: nextReminder) }
+        case .weather: WeatherWidget()
         case .mac: MacHealthCard().widgetCard()
         }
+    }
+}
+
+/// Settings › Widgets: each widget as it looks in the notch, with made-up content (the weather is real).
+struct NotchWidgetPreview: View {
+    @Environment(AppModel.self) private var app
+    let widget: NotchWidget
+
+    var body: some View {
+        Group {
+            switch widget {
+            case .meeting:
+                MeetingWidget(event: AgendaEvent(extID: "preview", source: "google", title: "Design review", start: .now + 1440,
+                                                 end: .now + 3240, attendees: ["Sara", "Max"], accepted: 1))
+            case .weather: WeatherWidget()
+            case .music:
+                MusicWidget(state: .track(NowPlaying(player: "Music", bundleID: "com.apple.Music", title: "Your song",
+                                                     artist: "The artist", position: 70, duration: 210, playing: true))) {}
+            case .reminder: ReminderWidget(app: app, todo: TodoEntry(id: "preview", title: "Water the plants", due: .now + 2700, timed: true))
+            case .todo: TodoWidget(todo: TodoEntry(id: "preview", title: "Call mum", due: nil, timed: false), count: 4) {}
+            case .mac: MacHealthCard().widgetCard()
+            }
+        }
+        .allowsHitTesting(widget == .weather) // a preview: its buttons do nothing, except the weather's own
+        .padding(8)
+        .background(.black, in: .rect(cornerRadius: Tokens.Radius.tile + 8, style: .continuous))
+        .environment(\.colorScheme, .dark)
+        .foregroundStyle(.white)
     }
 }
 

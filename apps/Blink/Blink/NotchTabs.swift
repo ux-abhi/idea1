@@ -89,6 +89,7 @@ struct NotchTabsView: View {
             HStack(spacing: 2) {
                 ForEach(tabs) { t in
                     Button {
+                        if AppModel.isNotchEdition, tab != t { app.play(.tap, enabledBy: AppModel.notchSoundKey) }
                         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : Tokens.Motion.morph.animation) { tab = t }
                     } label: {
                         Text(t.title)
@@ -138,7 +139,7 @@ struct NotchTabsView: View {
         case .notes: NotesPage(app: app)
         case .habits: HabitsPage(app: app)
         case .timer: TimerPage(app: app)
-        case .pocket: ClipboardPanel(store: clipboard, done: { done(); app.announce("Copied. Press ⌘V to paste.") })
+        case .pocket: ClipboardPanel(store: clipboard, done: { app.play(.done, enabledBy: AppModel.notchSoundKey); done(); app.announce("Copied. Press ⌘V to paste.") })
         }
     }
 }
