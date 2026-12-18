@@ -546,59 +546,81 @@ struct HabitWeek: View {
     }
 }
 
-/// The habit calendar: a month of days, or a year of small squares, each as full as that day's habits were kept.
-/// One habit or all of them; Skip and Not today don't count against a day. Everything comes from this Mac.
+/// The habit calendar: one habit at a time, picked from chips at the top. Month: click a day to tick it or undo it.
+/// Year: every day of the year as a small square. Everything comes from this Mac.
 private struct HabitHistoryView: View {
     let app: AppModel
     enum Span: String, CaseIterable { case month = "Month", year = "Year" }
     @State private var span = Span.month
     @State private var habitID: String?
     @State private var anchor = Date.now
-    @State private var picked = Date.now
+    @AppStorage("habits.icons") private var iconsRaw = ""
     private let cal = Calendar.current
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Picker("Show", selection: $span) { ForEach(Span.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                    .pickerStyle(.segmented).labelsHidden().frame(width: 150)
-                Spacer()
-                Picker("Habit", selection: $habitID) {
-                    Text("All habits").tag(String?.none)
-                    ForEach(app.habits) { Text($0.name).tag(Optional($0.id)) }
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(app.habits) { h in
+                        let on = h.id == habit?.id
+                        let t = HabitWeek.tint(for: h.id)
+                        Button { habitID = h.id } label: {
+                            HStack(spacing: 6) {
+                                Text(HabitWeek.icons(iconsRaw)[h.id] ?? HabitWeek.letter(h.name))
+                                    .font(.callout.weight(.bold)).foregroundStyle(t)
+                                Text(h.name).lineLimit(1).frame(maxWidth: 140)
+                            }
+                            .font(.callout.weight(.medium))
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(on ? t.opacity(0.3) : .primary.opacity(0.08), in: .capsule)
+                            .overlay(Capsule().strokeBorder(on ? t : .clear, lineWidth: 1))
+                            .contentShape(.capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
                 }
-                .labelsHidden().frame(width: 170)
             }
+            .scrollIndicators(.never)
             HStack(spacing: 6) {
                 Button("Earlier", systemImage: "chevron.left") { move(-1) }.labelStyle(.iconOnly).buttonStyle(.borderless)
                 Text(title).font(.headline).monospacedDigit()
                 Button("Later", systemImage: "chevron.right") { move(1) }.labelStyle(.iconOnly).buttonStyle(.borderless)
                     .disabled(!canGoLater)
                 Spacer()
-                Text(summary).font(.callout).foregroundStyle(.secondary)
+                Picker("Show", selection: $span) { ForEach(Span.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                    .pickerStyle(.segmented).labelsHidden().frame(width: 130)
             }
-            if span == .month {
+            if habit == nil {
+                Text("Add a habit to see it here.").foregroundStyle(.secondary)
+            } else if span == .month {
                 month
-                dayDetail
             } else {
                 year
             }
+            Text(summary).font(.callout).foregroundStyle(.secondary)
         }
         .padding(16)
         .frame(width: span == .month ? 340 : 650)
     }
 
-    private var chosen: [Habit] { habitID.map { id in app.habits.filter { $0.id == id } } ?? app.habits }
-    private var tint: Color { habitID.map(HabitWeek.tint(for:)) ?? .green }
+    /// The habit shown: the one picked, else the first.
+    private var habit: Habit? { app.habits.first { $0.id == habitID } ?? app.habits.first }
+    private var tint: Color { habit.map { HabitWeek.tint(for: $0.id) } ?? .green }
 
-    private func share(_ day: Date) -> Double? {
-        guard cal.startOfDay(for: day) <= cal.startOfDay(for: app.habitToday) else { return nil }
-        return HabitHistory.kept(chosen, answers: app.habitAnswers, on: day, calendar: cal)
+    private func answer(_ day: Date) -> HabitAnswer? {
+        habit.flatMap { app.habitAnswers[$0.id]?[HabitDay.key(day, calendar: cal)] }
+    }
+
+    /// Due that day: on one of its weekdays, not before it was made, not in the future.
+    private func due(_ day: Date) -> Bool {
+        guard let habit, cal.startOfDay(for: day) <= cal.startOfDay(for: app.habitToday) else { return false }
+        return habit.weekdays.contains(cal.component(.weekday, from: day)) && habit.canAnswer(day, calendar: cal)
     }
 
     private func fill(_ day: Date) -> Color {
-        guard let kept = share(day) else { return .primary.opacity(0.06) }
-        return kept == 0 ? .primary.opacity(0.12) : tint.opacity(0.3 + 0.7 * kept)
+        guard due(day) else { return .primary.opacity(0.04) }
+        return answer(day) == .done ? tint : .primary.opacity(0.12)
     }
 
     // MARK: Month
@@ -621,59 +643,29 @@ private struct HabitHistoryView: View {
             ForEach(0..<blanks, id: \.self) { _ in Color.clear.frame(height: 40) }
             ForEach(days, id: \.self) { day in
                 let today = cal.isDate(day, inSameDayAs: app.habitToday)
-                let chosen = cal.isDate(day, inSameDayAs: picked)
-                let future = cal.startOfDay(for: day) > cal.startOfDay(for: app.habitToday)
-                Button { picked = day } label: {
+                let open = due(day)
+                let done = answer(day) == .done
+                Button {
+                    guard let habit else { return }
+                    Task { await app.answer(habit, done ? nil : .done, on: day) }
+                } label: {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(fill(day))
-                        .overlay(Text(day.formatted(.dateTime.day())).font(.callout.weight(today ? .bold : .regular)).monospacedDigit())
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(.primary.opacity(chosen ? 0.9 : today ? 0.35 : 0), lineWidth: chosen ? 2 : 1.5))
+                        .overlay {
+                            Text(day.formatted(.dateTime.day())).font(.callout.weight(today || done ? .bold : .regular)).monospacedDigit()
+                                .foregroundStyle(done ? .white : open ? .primary : .secondary)
+                        }
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.primary.opacity(today ? 0.8 : 0), lineWidth: 1.5))
                         .frame(height: 40)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .disabled(future)
-                .opacity(future ? 0.5 : 1)
+                .disabled(!open)
                 .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-                .accessibilityValue(share(day).map { "\(Int(($0 * 100).rounded())) percent kept" } ?? "Nothing due")
-                .accessibilityAddTraits(chosen ? .isSelected : [])
-            }
-        }
-    }
-
-    /// The picked day's habits, each with a tick to mark it kept or not.
-    private var dayDetail: some View {
-        let weekday = cal.component(.weekday, from: picked)
-        let due = chosen.filter { $0.weekdays.contains(weekday) && $0.canAnswer(picked, calendar: cal) }
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(cal.isDate(picked, inSameDayAs: app.habitToday) ? "Today" : picked.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                .font(.subheadline.weight(.semibold))
-            if due.isEmpty {
-                Text("No habits that day.").font(.callout).foregroundStyle(.secondary)
-            }
-            ForEach(due) { habit in
-                let answer = app.habitAnswers[habit.id]?[HabitDay.key(picked, calendar: cal)]
-                let done = answer == .done
-                Button {
-                    Task { await app.answer(habit, done ? nil : .done, on: picked) }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(done ? HabitWeek.tint(for: habit.id) : .secondary)
-                        Text(habit.name).lineLimit(1)
-                        Spacer()
-                        if answer == .skipped || answer == .notToday {
-                            Text(answer == .skipped ? "Skipped" : "Not today").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
+                .accessibilityValue(done ? "Done" : answer(day) == .skipped ? "Skipped" : answer(day) == .notToday ? "Not today" : open ? "Not done" : "Not due")
                 .accessibilityAddTraits(done ? .isSelected : [])
             }
         }
-        .padding(.top, 4)
     }
 
     // MARK: Year
@@ -725,19 +717,12 @@ private struct HabitHistoryView: View {
         anchor = cal.date(byAdding: span == .month ? .month : .year, value: by, to: anchor) ?? anchor
     }
 
-    /// "18 of 26 days kept" for one habit, "62% kept" for all; only days up to today that had something due.
+    /// "18 of 26 days kept", by HabitHistory's rules.
     private var summary: String {
         let unit: Calendar.Component = span == .month ? .month : .year
-        guard let interval = cal.dateInterval(of: unit, for: anchor) else { return "" }
-        var day = interval.start, shares: [Double] = []
-        while day < interval.end, day <= app.habitToday {
-            // Today counts once something is kept, so an unstarted day doesn't read as a miss.
-            if let s = share(day), s > 0 || !cal.isDate(day, inSameDayAs: app.habitToday) { shares.append(s) }
-            day = cal.date(byAdding: .day, value: 1, to: day) ?? interval.end
-        }
-        guard !shares.isEmpty else { return "Nothing yet" }
-        if habitID != nil { return "\(shares.filter { $0 == 1 }.count) of \(shares.count) days kept" }
-        return "\(Int((shares.reduce(0, +) / Double(shares.count) * 100).rounded()))% kept"
+        guard let habit, let interval = cal.dateInterval(of: unit, for: anchor) else { return "" }
+        let r = HabitHistory.kept(habit, answers: app.habitAnswers[habit.id] ?? [:], in: interval, today: app.habitToday, calendar: cal)
+        return r.counted == 0 ? "Nothing to count yet" : "\(r.kept) of \(r.counted) days kept"
     }
 }
 

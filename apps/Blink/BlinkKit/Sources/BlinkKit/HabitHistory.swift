@@ -1,21 +1,25 @@
 // © Pexilim
 import Foundation
 
-/// The habit calendar (month and year views): how much of a day's habits were kept.
+/// The habit calendar (month and year views).
 public enum HabitHistory {
-    /// The share of the habits due on `day` that were done, or nil when none was due. A habit counts from the day it was
-    /// made, on its weekdays; Skip and Not today take it out of the day instead of counting against it (no guilt, §36.2).
-    public static func kept(_ habits: [Habit], answers: [String: [String: HabitAnswer]], on day: Date,
-                            calendar: Calendar = .current) -> Double? {
-        let key = HabitDay.key(day, calendar: calendar)
-        let weekday = calendar.component(.weekday, from: day)
-        let due = habits.filter { habit in
-            let answer = answers[habit.id]?[key]
-            return habit.weekdays.contains(weekday)
-                && calendar.startOfDay(for: habit.createdAt) <= calendar.startOfDay(for: day)
-                && answer != .skipped && answer != .notToday
+    /// Days in `interval` (up to `today`) a habit was kept, out of the days it counts: its weekdays, from the day it was
+    /// made. Skip and Not today leave a day out, and today counts only once it's ticked (no guilt, §36.2).
+    public static func kept(_ habit: Habit, answers: [String: HabitAnswer], in interval: DateInterval, today: Date,
+                            calendar: Calendar = .current) -> (kept: Int, counted: Int) {
+        var day = calendar.startOfDay(for: interval.start), kept = 0, counted = 0
+        let last = calendar.startOfDay(for: today)
+        while day < interval.end, day <= last {
+            let answer = answers[HabitDay.key(day, calendar: calendar)]
+            let isToday = calendar.isDate(day, inSameDayAs: today)
+            if habit.weekdays.contains(calendar.component(.weekday, from: day)), habit.canAnswer(day, calendar: calendar),
+               answer != .skipped, answer != .notToday, answer == .done || !isToday {
+                counted += 1
+                if answer == .done { kept += 1 }
+            }
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
         }
-        guard !due.isEmpty else { return nil }
-        return Double(due.filter { answers[$0.id]?[key] == .done }.count) / Double(due.count)
+        return (kept, counted)
     }
 }
