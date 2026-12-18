@@ -378,6 +378,12 @@ struct HabitWeek: View {
     /// The emoji someone picked per habit, as JSON (habit id → emoji); a habit without one shows its first letter.
     @AppStorage("habits.icons") private var iconsRaw = ""
     @State private var editingIcon: String?
+    #if DEBUG
+    // Looking at it without a click: `open … --args -BlinkOpenNotch -notch.tab habits -BlinkHabitHistory`.
+    @State private var history = ProcessInfo.processInfo.arguments.contains("-BlinkHabitHistory")
+    #else
+    @State private var history = false
+    #endif
     private static let tints: [Color] = [.orange, .blue, .green, .purple, .pink, .teal, .yellow, .mint]
 
     private var days: [Date] {
@@ -390,14 +396,24 @@ struct HabitWeek: View {
         VStack(spacing: 8) {
             HStack(spacing: 0) {
                 Text(range).font(.headline).foregroundStyle(.white.opacity(0.6))
+                Button { history = true } label: {
+                    Image(systemName: "calendar").font(.callout).frame(width: 26, height: 26)
+                        .background(.white.opacity(0.08), in: .circle)
+                }
+                .buttonStyle(PressStyle())
+                .padding(.leading, 8)
+                .help("Month and year")
+                .accessibilityLabel("Habit history")
+                .accessibilityHidden(false)
+                .popover(isPresented: $history, arrowEdge: .bottom) { HabitHistoryView(app: app) }
                 Spacer(minLength: 8)
                 ForEach(days, id: \.self) { day in
                     Text(day.formatted(.dateTime.weekday(.narrow))).font(.caption.weight(.semibold))
                         .foregroundStyle(Calendar.current.isDate(day, inSameDayAs: app.habitToday) ? .white : .white.opacity(0.45))
                         .frame(width: Self.cell)
+                        .accessibilityHidden(true)
                 }
             }
-            .accessibilityHidden(true)
             ScrollView {
                 VStack(spacing: 6) {
                     ForEach(app.habits) { habit in
@@ -527,6 +543,152 @@ struct HabitWeek: View {
 
     static func raw(_ icons: [String: String]) -> String {
         (try? JSONEncoder().encode(icons)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+}
+
+/// The habit calendar: a month of days, or a year of small squares, each as full as that day's habits were kept.
+/// One habit or all of them; Skip and Not today don't count against a day. Everything comes from this Mac.
+private struct HabitHistoryView: View {
+    let app: AppModel
+    enum Span: String, CaseIterable { case month = "Month", year = "Year" }
+    @State private var span = Span.month
+    @State private var habitID: String?
+    @State private var anchor = Date.now
+    private let cal = Calendar.current
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Picker("Show", selection: $span) { ForEach(Span.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                    .pickerStyle(.segmented).labelsHidden().frame(width: 150)
+                Spacer()
+                Picker("Habit", selection: $habitID) {
+                    Text("All habits").tag(String?.none)
+                    ForEach(app.habits) { Text($0.name).tag(Optional($0.id)) }
+                }
+                .labelsHidden().frame(width: 170)
+            }
+            HStack(spacing: 6) {
+                Button("Earlier", systemImage: "chevron.left") { move(-1) }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                Text(title).font(.headline).monospacedDigit()
+                Button("Later", systemImage: "chevron.right") { move(1) }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .disabled(!canGoLater)
+                Spacer()
+                Text(summary).font(.callout).foregroundStyle(.secondary)
+            }
+            if span == .month { month } else { year }
+        }
+        .padding(16)
+        .frame(width: span == .month ? 340 : 650)
+    }
+
+    private var chosen: [Habit] { habitID.map { id in app.habits.filter { $0.id == id } } ?? app.habits }
+    private var tint: Color { habitID.map(HabitWeek.tint(for:)) ?? .green }
+
+    private func share(_ day: Date) -> Double? {
+        guard cal.startOfDay(for: day) <= cal.startOfDay(for: app.habitToday) else { return nil }
+        return HabitHistory.kept(chosen, answers: app.habitAnswers, on: day, calendar: cal)
+    }
+
+    private func fill(_ day: Date) -> Color {
+        guard let kept = share(day) else { return .primary.opacity(0.06) }
+        return kept == 0 ? .primary.opacity(0.12) : tint.opacity(0.3 + 0.7 * kept)
+    }
+
+    // MARK: Month
+
+    private var monthDays: [Date] {
+        guard let range = cal.range(of: .day, in: .month, for: anchor),
+              let first = cal.date(from: cal.dateComponents([.year, .month], from: anchor)) else { return [] }
+        return range.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: first) }
+    }
+
+    private var month: some View {
+        let days = monthDays
+        let blanks = days.first.map { (cal.component(.weekday, from: $0) - cal.firstWeekday + 7) % 7 } ?? 0
+        let symbols = cal.veryShortStandaloneWeekdaySymbols
+        let ordered = Array(symbols[(cal.firstWeekday - 1)...] + symbols[..<(cal.firstWeekday - 1)])
+        return LazyVGrid(columns: Array(repeating: GridItem(.fixed(40), spacing: 4), count: 7), spacing: 4) {
+            ForEach(Array(ordered.enumerated()), id: \.offset) { _, s in
+                Text(s).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+            ForEach(0..<blanks, id: \.self) { _ in Color.clear.frame(height: 40) }
+            ForEach(days, id: \.self) { day in
+                let today = cal.isDate(day, inSameDayAs: app.habitToday)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(fill(day))
+                    .overlay(Text(day.formatted(.dateTime.day())).font(.callout.weight(today ? .bold : .regular)).monospacedDigit())
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.primary.opacity(today ? 0.8 : 0), lineWidth: 1.5))
+                    .frame(height: 40)
+                    .accessibilityElement()
+                    .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                    .accessibilityValue(share(day).map { "\(Int(($0 * 100).rounded())) percent kept" } ?? "Nothing due")
+            }
+        }
+    }
+
+    // MARK: Year
+
+    private var year: some View {
+        let y = cal.component(.year, from: anchor)
+        let jan1 = cal.date(from: DateComponents(year: y, month: 1, day: 1)) ?? anchor
+        let start = cal.dateInterval(of: .weekOfYear, for: jan1)?.start ?? jan1
+        let size: CGFloat = 9, gap: CGFloat = 2
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: gap) {
+                ForEach(0..<53, id: \.self) { w in
+                    let week = cal.date(byAdding: .day, value: w * 7, to: start) ?? start
+                    let firstOfMonth = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: week) }
+                        .first { cal.component(.day, from: $0) == 1 && cal.component(.year, from: $0) == y }
+                    Text(firstOfMonth?.formatted(.dateTime.month(.abbreviated)) ?? "")
+                        .font(.caption2).foregroundStyle(.secondary).fixedSize().frame(width: size, alignment: .leading)
+                }
+            }
+            HStack(alignment: .top, spacing: gap) {
+                ForEach(0..<53, id: \.self) { w in
+                    VStack(spacing: gap) {
+                        ForEach(0..<7, id: \.self) { d in
+                            let day = cal.date(byAdding: .day, value: w * 7 + d, to: start) ?? start
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(cal.component(.year, from: day) == y ? fill(day) : .clear)
+                                .frame(width: size, height: size)
+                        }
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(y): \(summary)")
+    }
+
+    // MARK: Header
+
+    private var title: String {
+        span == .month ? anchor.formatted(.dateTime.month(.wide).year()) : anchor.formatted(.dateTime.year())
+    }
+
+    private var canGoLater: Bool {
+        let unit: Calendar.Component = span == .month ? .month : .year
+        return cal.compare(anchor, to: app.habitToday, toGranularity: unit) == .orderedAscending
+    }
+
+    private func move(_ by: Int) {
+        anchor = cal.date(byAdding: span == .month ? .month : .year, value: by, to: anchor) ?? anchor
+    }
+
+    /// "18 of 26 days kept" for one habit, "62% kept" for all; only days up to today that had something due.
+    private var summary: String {
+        let unit: Calendar.Component = span == .month ? .month : .year
+        guard let interval = cal.dateInterval(of: unit, for: anchor) else { return "" }
+        var day = interval.start, shares: [Double] = []
+        while day < interval.end, day <= app.habitToday {
+            // Today counts once something is kept, so an unstarted day doesn't read as a miss.
+            if let s = share(day), s > 0 || !cal.isDate(day, inSameDayAs: app.habitToday) { shares.append(s) }
+            day = cal.date(byAdding: .day, value: 1, to: day) ?? interval.end
+        }
+        guard !shares.isEmpty else { return "Nothing yet" }
+        if habitID != nil { return "\(shares.filter { $0 == 1 }.count) of \(shares.count) days kept" }
+        return "\(Int((shares.reduce(0, +) / Double(shares.count) * 100).rounded()))% kept"
     }
 }
 
