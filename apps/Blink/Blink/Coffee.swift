@@ -6,7 +6,7 @@ import SwiftUI
 /// "Enjoying Blink?" with a coffee link: Blink for Users is free, this only says thanks to those who want to give.
 enum Coffee {
     /// The tip page. nil hides every coffee link until the page exists.
-    static let url: URL? = nil
+    static let url: URL? = URL(string: "https://buymeacoffee.com/uxabhi")
 }
 
 /// The card at the top of the notch's Today tab, when CoffeeAsk says so. Counts a day the first time Today shows.
