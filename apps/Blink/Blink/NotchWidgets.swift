@@ -193,36 +193,92 @@ private func until(_ date: Date) -> String {
 
 // MARK: - Widgets
 
+/// The next meeting, as planned on the widget board: when and where, a big title, the countdown, who's coming, and a
+/// three-part bar (invite sent, who accepted, how close it is). Without guests only the countdown bar shows.
 private struct MeetingWidget: View {
     let event: AgendaEvent
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
             let now = Date.now
-            VStack(alignment: .leading, spacing: 6) {
+            let started = event.start <= now
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    WidgetLabel(widget: .meeting, text: "\(event.url?.host()?.contains("meet.google") == true ? "Google Meet · " : "")\(event.start.formatted(date: .omitted, time: .shortened)) – \(event.end.formatted(date: .omitted, time: .shortened))")
+                    WidgetLabel(widget: .meeting, text: "\(isMeet ? "Google Meet · " : "")\(event.start.formatted(date: .omitted, time: .shortened)) – \(event.end.formatted(date: .omitted, time: .shortened))")
                     Spacer()
                     if let url = event.url {
                         Button("Join") { NSWorkspace.shared.open(url) }
                             .buttonStyle(PressStyle()).font(.callout.weight(.semibold))
-                            .padding(.horizontal, 12).padding(.vertical, 3).background(.blue, in: .capsule)
+                            .padding(.horizontal, 14).padding(.vertical, 4).background(.blue, in: .capsule)
                     }
                 }
-                HStack(spacing: 8) {
-                    Text(event.start <= now ? "Now" : until(event.start))
-                        .font(.headline).foregroundStyle(.black)
-                        .padding(.horizontal, 8).padding(.vertical, 2).background(.white, in: .rect(cornerRadius: 8))
-                    Text(event.title).font(.headline).lineLimit(1)
-                    Spacer(minLength: 4)
+                Text(event.title).font(.title2.weight(.bold)).lineLimit(1)
+                HStack(spacing: 10) {
+                    Text(started ? "Now" : until(event.start))
+                        .font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(.black)
+                        .padding(.horizontal, 10).padding(.vertical, 3).background(.white, in: .rect(cornerRadius: 10))
                     if !event.attendees.isEmpty {
-                        Text(event.attendees.prefix(2).joined(separator: ", ") + (event.attendees.count > 2 ? " +\(event.attendees.count - 2)" : "") + " and you")
-                            .font(.caption).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                        HStack(spacing: -6) {
+                            ForEach(Array(event.attendees.prefix(3).enumerated()), id: \.offset) { _, name in
+                                Text(String(name.prefix(1)).uppercased())
+                                    .font(.caption.weight(.bold)).foregroundStyle(.white)
+                                    .frame(width: 24, height: 24)
+                                    .background(Self.tint(for: name), in: .circle)
+                                    .overlay(Circle().strokeBorder(.black, lineWidth: 1.5))
+                            }
+                        }
+                        .accessibilityHidden(true)
+                        Text(guests).font(.caption).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
                 }
+                Spacer(minLength: 0)
+                bar(now: now)
             }
             .accessibilityElement(children: .combine)
         }
         .widgetCard()
+    }
+
+    private var isMeet: Bool { event.url?.host()?.contains("meet.google") == true }
+
+    private var guests: String {
+        let names = event.attendees.map { $0.split(separator: " ").first.map(String.init) ?? $0 }
+        return names.prefix(2).joined(separator: ", ") + (names.count > 2 ? " +\(names.count - 2)" : "") + " and you"
+    }
+
+    /// Invite sent · N of M accepted · Starts in X. The last part fills over the hour before the start.
+    private func bar(now: Date) -> some View {
+        let soon = min(1, max(0, 1 - event.start.timeIntervalSince(now) / 3600))
+        let starts = event.start <= now ? "Started" : until(event.start) == "now" ? "Starts now" : "Starts in \(until(event.start))"
+        var parts: [(fill: Double, label: String)] = []
+        if !event.attendees.isEmpty {
+            parts.append((1, "Invite sent"))
+            if let accepted = event.accepted {
+                parts.append((Double(accepted) / Double(event.attendees.count), "\(accepted) of \(event.attendees.count) accepted"))
+            }
+        }
+        parts.append((soon, starts))
+        return VStack(spacing: 6) {
+            HStack(spacing: 4) {
+                ForEach(parts.indices, id: \.self) { k in
+                    Capsule().fill(.white.opacity(0.15)).frame(height: 4)
+                        .overlay(alignment: .leading) {
+                            GeometryReader { g in Capsule().fill(.green).frame(width: g.size.width * parts[k].fill) }
+                        }
+                }
+            }
+            HStack {
+                ForEach(parts.indices, id: \.self) { k in
+                    Text(parts[k].label).font(.caption2).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: k == 0 ? .leading : k == parts.count - 1 ? .trailing : .center)
+                }
+            }
+        }
+    }
+
+    /// A steady colour per person, so Sara is always the same colour.
+    static func tint(for name: String) -> Color {
+        let palette: [Color] = [.orange, .blue, .teal, .pink, .green, .indigo]
+        return palette[Int(name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }) % palette.count]
     }
 }
 

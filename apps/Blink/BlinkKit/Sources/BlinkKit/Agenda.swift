@@ -46,13 +46,16 @@ public struct AgendaEvent: Sendable, Equatable, Identifiable {
     public let allDay: Bool
     /// Who else is invited, by name (or address when there's no name); meeting notes list them.
     public let attendees: [String]
+    /// How many of `attendees` said yes; nil when the calendar doesn't say.
+    public let accepted: Int?
 
     public var id: String { "\(source)|\(extID)|\(start.timeIntervalSince1970)" }
 
     public init(extID: String, source: String = "eventkit", title: String, start: Date, end: Date,
-                location: String? = nil, url: URL? = nil, allDay: Bool = false, attendees: [String] = []) {
+                location: String? = nil, url: URL? = nil, allDay: Bool = false, attendees: [String] = [], accepted: Int? = nil) {
         self.allDay = allDay
         self.attendees = attendees
+        self.accepted = accepted
         self.extID = extID
         self.source = source
         self.title = title
@@ -468,7 +471,8 @@ public actor CalendarReader {
                                location: event.location, url: AgendaEvent.meetingLink(in: event.url?.absoluteString) ?? AgendaEvent.meetingLink(in: event.location)
                                 ?? AgendaEvent.meetingLink(in: event.notes) ?? event.url, allDay: event.isAllDay,
                                attendees: (event.attendees ?? []).filter { !$0.isCurrentUser }
-                                .compactMap { $0.name ?? $0.url.absoluteString.replacingOccurrences(of: "mailto:", with: "") })
+                                .compactMap { $0.name ?? $0.url.absoluteString.replacingOccurrences(of: "mailto:", with: "") },
+                               accepted: event.attendees.map { $0.filter { !$0.isCurrentUser && $0.participantStatus == .accepted }.count })
         }
 
         let events = Agenda.uniqued(found)

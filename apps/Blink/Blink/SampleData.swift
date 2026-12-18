@@ -96,7 +96,7 @@ enum SampleData {
         guard set == "full" || set == "long" else { return .empty }
         let start = Date.now.addingTimeInterval(25 * 60)
         return Agenda(events: [AgendaEvent(extID: "s1", source: "google", title: "Design review", start: start, end: start + 1800,
-                                           url: URL(string: "https://meet.google.com/abc-defg-hij"), attendees: ["Sara", "Max"])],
+                                           url: URL(string: "https://meet.google.com/abc-defg-hij"), attendees: ["Sara", "Max"], accepted: 1)],
                       reminders: [])
     }
 }

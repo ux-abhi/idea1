@@ -97,7 +97,7 @@ actor GoogleCalendar {
     /// Timed events only (all-day ones have `date`, not `dateTime`); cancelled ones are left out.
     nonisolated static func parseEvents(_ data: Data) throws -> [AgendaEvent] {
         struct Time: Decodable { let dateTime: String? }
-        struct Person: Decodable { let email: String?; let displayName: String?; let `self`: Bool? }
+        struct Person: Decodable { let email: String?; let displayName: String?; let `self`: Bool?; let responseStatus: String? }
         struct Item: Decodable {
             let id: String; let status: String?; let summary: String?; let location: String?
             let hangoutLink: String?; let htmlLink: String?; let start: Time; let end: Time; let attendees: [Person]?
@@ -111,7 +111,8 @@ actor GoogleCalendar {
             guard item.status != "cancelled", let start = date(item.start.dateTime), let end = date(item.end.dateTime) else { return nil }
             return AgendaEvent(extID: item.id, source: "google", title: item.summary ?? "Busy", start: start, end: end,
                                location: item.location, url: (item.hangoutLink ?? item.htmlLink).flatMap(URL.init(string:)),
-                               attendees: (item.attendees ?? []).filter { $0.`self` != true }.compactMap { $0.displayName ?? $0.email })
+                               attendees: (item.attendees ?? []).filter { $0.`self` != true }.compactMap { $0.displayName ?? $0.email },
+                               accepted: item.attendees.map { $0.filter { $0.`self` != true && $0.responseStatus == "accepted" }.count })
         } ?? []
     }
 
