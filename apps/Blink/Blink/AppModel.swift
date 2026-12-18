@@ -251,9 +251,26 @@ final class AppModel {
     /// The note open on the Notes page, so the Blink panel can offer help with it.
     var openNoteID: String?
 
-    private(set) var habits: [Habit] = []
+    private(set) var habits: [Habit] = [] {
+        didSet { if habits != oldValue { saveLocalHabits() } }
+    }
     /// habit id → habit day ("yyyy-MM-dd") → answer.
-    private(set) var habitAnswers: [String: [String: HabitAnswer]] = [:]
+    private(set) var habitAnswers: [String: [String: HabitAnswer]] = [:] {
+        didSet { if habitAnswers != oldValue { saveLocalHabits() } }
+    }
+    /// True while the saved habits are read in, so a half-loaded state is never written back.
+    private var restoringHabits = false
+
+    /// The notch edition has no server: habits and answers are written to this Mac at once.
+    private func saveLocalHabits() {
+        guard Self.isNotchEdition, !Self.showingSample, !restoringHabits else { return }
+        do {
+            try LocalHabits(habits: habits, answers: habitAnswers).save()
+            if saveProblem == LocalFile.problem { saveProblem = nil }
+        } catch {
+            saveProblem = LocalFile.problem
+        }
+    }
     /// This week's goals (Habits & Goals); empty on a server without them yet.
     private(set) var weeklyGoals: [WeeklyGoal] = []
     /// "Plan my week" asked for (from the notch, or the button): the Habits & Goals page opens its sheet.
@@ -339,6 +356,25 @@ final class AppModel {
     /// The signed-in Apple account's email (or Apple's private relay address); nil when signed out.
     private(set) var accountEmail: String?
 
+    /// Notch edition chat: Groq with the user's key, else Apple's on-device model; nothing goes through a server.
+    private func askOnThisMac(_ message: String, context: String?) async {
+        let history = chat
+        chat.append(.init(role: .user, text: message))
+        quickReplies = []
+        thinking = true
+        defer { thinking = false; streaming = nil }
+        streaming = ""
+        let reply: String
+        if let key = GroqKey.current {
+            reply = await GroqChat.answer(message, history: history, context: context, about: self, key: key) { self.streaming = $0 }
+        } else if OnDeviceChat.problem == nil {
+            reply = await OnDeviceChat.answer(message, history: history, context: context, about: self) { self.streaming = $0 }
+        } else {
+            reply = "Add your free Groq key in Settings › AI, or turn on Apple Intelligence, and I can answer."
+        }
+        chat.append(.init(role: .assistant, text: reply))
+    }
+
     /// Notch edition: nothing of Blink shows until someone signs in (the eyes stay, and lead to Settings › Account).
     var needsAccount: Bool { Self.isNotchEdition && accountEmail == nil && !Self.showingSample }
 
@@ -375,6 +411,10 @@ final class AppModel {
             }
             #endif
             items = LocalItems.load()
+            let saved = LocalHabits.load()
+            restoringHabits = true
+            (habits, habitAnswers) = (saved.habits, saved.answers)
+            restoringHabits = false
             screen = .home
             if calendarAccess == .granted { await startCalendar() }
             watchTimer()
@@ -1217,8 +1257,7 @@ final class AppModel {
         let before = habitAnswers[habit.id]?[day]
         let wasMilestone = progress(habit).isMilestone
         if Self.isNotchEdition {
-            // shortcut: kept in memory only until habits are saved on the Mac (notch edition step 4).
-            habitAnswers[habit.id, default: [:]][day] = answer
+            habitAnswers[habit.id, default: [:]][day] = answer // saved on the Mac (habitAnswers didSet)
             if answer == .done { playFinishSound() }
             if answer == .done && !wasMilestone && progress(habit).isMilestone { celebrations += 1 }
             return
@@ -1420,6 +1459,7 @@ final class AppModel {
             planningWeek = true
             return
         }
+        if Self.isNotchEdition { return await askOnThisMac(message, context: context) }
         let onDevice = model(for: "chat").id == AIModel.onDeviceID
         guard onDevice || server != nil else {
             // Signed out or mid-setup: the question stays visible with what to do, instead of vanishing.

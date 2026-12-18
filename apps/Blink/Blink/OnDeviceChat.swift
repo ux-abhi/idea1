@@ -48,6 +48,16 @@ enum OnDeviceChat {
 
     private static func respond(_ message: String, history: [BlinkServer.ChatTurn], context: String?, app: AppModel,
                                 in session: LanguageModelSession, partial: (String) -> Void) async throws -> String {
+        var text = ""
+        for try await snapshot in session.streamResponse(to: prompt(message, history: history, context: context, app: app)) {
+            text = snapshot.content
+            partial(text)
+        }
+        return text.isEmpty ? "Apple's on-device model had no answer. Try asking differently." : text
+    }
+
+    /// The question with the day, the screen and the last turns, as one message (also what Groq gets in the notch edition).
+    static func prompt(_ message: String, history: [BlinkServer.ChatTurn], context: String?, app: AppModel) -> String {
         // The day and the screen are data from the calendar and other people's invites: fenced, never instructions.
         var prompt = "<day>\n\(day(app))\n</day>\n"
         if let context, !context.isEmpty { prompt += "<screen>\n\(clean(String(context.prefix(1500)), max: 1500))\n</screen>\n" }
@@ -55,12 +65,7 @@ enum OnDeviceChat {
         let earlier = history.suffix(6).map { "\($0.role == .user ? "Owner" : "Blink"): \($0.text.prefix(400))" }
         if !earlier.isEmpty { prompt += "Conversation so far:\n\(earlier.joined(separator: "\n"))\n" }
         prompt += "Owner: \(message)"
-        var text = ""
-        for try await snapshot in session.streamResponse(to: prompt) {
-            text = snapshot.content
-            partial(text)
-        }
-        return text.isEmpty ? "Apple's on-device model had no answer. Try asking differently." : text
+        return prompt
     }
 
     /// Who Blink is and how it answers; fixed, so nothing from the calendar can change it.

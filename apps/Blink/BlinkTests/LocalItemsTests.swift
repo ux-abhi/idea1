@@ -21,3 +21,18 @@ import Testing
         #expect(kept.contains { $0.contains("damaged") }) // the user's notes aren't overwritten by the next save
     }
 }
+
+@Suite struct LocalHabitsTests {
+    private let url = FileManager.default.temporaryDirectory.appending(path: "blink-tests-\(UUID().uuidString)/habits.json")
+
+    @Test func savesAndLoadsHabitsWithAnswers() throws {
+        let habit = Habit(id: "h1", name: "Drink water", createdAt: Date(timeIntervalSince1970: 1_800_000_000))
+        let saved = LocalHabits(habits: [habit], answers: ["h1": ["2026-12-18": .done, "2026-12-17": .skipped]])
+        try saved.save(to: url)
+        #expect(LocalHabits.load(from: url) == saved)
+    }
+
+    @Test func startsEmptyWithoutAFile() {
+        #expect(LocalHabits.load(from: url) == LocalHabits())
+    }
+}
