@@ -339,8 +339,9 @@ public actor CalendarReader {
 
     /// Creates a reminder in the default list; returns its identifier for the action's result (undo later).
     /// `timed` false: a day without a time, so it never cues at midnight.
+    /// `alert`: also an alarm at the due time, so the Mac and iPhone notify (the notch edition's to-dos).
     public func addReminder(_ title: String, due: Date?, timed: Bool = true, notes: String? = nil, url: URL? = nil, list: String? = nil,
-                            calendar: Calendar = .current) throws -> String {
+                            alert: Bool = false, calendar: Calendar = .current) throws -> String {
         let reminder = EKReminder(eventStore: store)
         reminder.title = title
         reminder.notes = notes
@@ -348,6 +349,7 @@ public actor CalendarReader {
         reminder.calendar = try list.map { try reminderList(named: $0) } ?? store.defaultCalendarForNewReminders()
         if let due {
             reminder.dueDateComponents = calendar.dateComponents(timed ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day], from: due)
+            if alert && timed { reminder.addAlarm(EKAlarm(absoluteDate: due)) }
         }
         try store.save(reminder, commit: true)
         return reminder.calendarItemIdentifier

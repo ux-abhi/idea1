@@ -1,15 +1,17 @@
 // © Pexilim
 #if os(macOS)
+import AuthenticationServices
 import BlinkKit
 import SwiftUI
 
 /// Blink for Users' one settings window, opened from the gear in the notch (ADR-0007 §3).
 struct UserSettings: View {
     enum Page: String, CaseIterable, Identifiable {
-        case general, notch, eyes, ai, shortcuts, permissions, about
+        case account, general, notch, eyes, ai, shortcuts, permissions, about
         var id: Self { self }
         var title: String {
             switch self {
+            case .account: "Account"
             case .general: "General"
             case .notch: "Notch"
             case .eyes: "Blink's Eyes"
@@ -21,6 +23,7 @@ struct UserSettings: View {
         }
         var icon: String {
             switch self {
+            case .account: "person.crop.circle"
             case .general: "gearshape"
             case .notch: "rectangle.topthird.inset.filled"
             case .eyes: "eyes"
@@ -33,16 +36,20 @@ struct UserSettings: View {
     }
 
     @AppStorage("userSettings.page") private var page = Page.eyes
+    @Environment(AppModel.self) private var app
+    /// Before signing in only Account is there; the rest appears once signed in.
+    private var pages: [Page] { app.needsAccount ? [.account] : Page.allCases }
 
     var body: some View {
         NavigationSplitView {
-            List(Page.allCases, selection: Binding(get: { page }, set: { if let p = $0 { page = p } })) { p in
+            List(pages, selection: Binding(get: { page }, set: { if let p = $0 { page = p } })) { p in
                 Label(p.title, systemImage: p.icon).tag(p)
             }
             .navigationSplitViewColumnWidth(190)
         } detail: {
             Group {
-                switch page {
+                switch app.needsAccount ? .account : page {
+                case .account: AccountPage()
                 case .general: GeneralPage()
                 case .notch: NotchPage()
                 case .eyes: EyesPage()
@@ -52,7 +59,7 @@ struct UserSettings: View {
                 case .about: AboutPage()
                 }
             }
-            .navigationTitle(page.title)
+            .navigationTitle(app.needsAccount ? Page.account.title : page.title)
         }
         .frame(minWidth: 680, idealWidth: 760, minHeight: 460, idealHeight: 540)
     }
@@ -123,6 +130,59 @@ private struct NotchPage: View {
             } header: { Text("Tabs") } footer: { Text("Today is always there: the notch opens on it.") }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Sign in with Apple: the 7-day trial, and later the Yearly or Lifetime licence, belong to the account, not the Mac.
+/// Notes, tasks and habits never leave this Mac.
+private struct AccountPage: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.webAuthenticationSession) private var webAuth
+    @State private var working = false
+    @State private var problem: String?
+
+    var body: some View {
+        Form {
+            if let email = app.accountEmail {
+                Section {
+                    LabeledContent("Signed in as", value: email)
+                    LabeledContent("Plan") {
+                        let days = app.trialDaysLeft
+                        Text(days > 0 ? "Trial, \(days) \(days == 1 ? "day" : "days") left" : "Trial ended")
+                    }
+                } footer: {
+                    Text("Yearly and Lifetime plans come after early access.")
+                }
+                Section { Button("Sign Out") { Task { await app.signOutOfAccount() } } }
+            } else {
+                Section {
+                    Button {
+                        Task {
+                            working = true
+                            problem = await app.cloudSignIn { try await $0.signInWithApple { url in
+                                try await webAuth.authenticate(using: url, callbackURLScheme: "blink", preferredBrowserSession: .ephemeral)
+                            } }
+                            working = false
+                        }
+                    } label: {
+                        Label("Continue with Apple", systemImage: "apple.logo").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(working || AppModel.cloud == nil)
+                    if working { ProgressView().controlSize(.small).frame(maxWidth: .infinity) }
+                    if let problem {
+                        Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                } header: {
+                    Text("Start your 7-day trial")
+                } footer: {
+                    Text("Blink gets only your email, and you can hide it. Your notes, tasks and habits stay on this Mac.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onChange(of: problem) { if let problem { AccessibilityNotification.Announcement(problem).post() } }
     }
 }
 

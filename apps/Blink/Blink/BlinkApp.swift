@@ -96,8 +96,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let model = Self.notchModel {
             startNotch(model)
             model.settingsOpener = { [weak self] in self?.showSettings() }
+            model.onboardingOpener = { [weak self] in self?.showOnboarding() }
             Task {
                 await model.load()
+                if model.needsAccount || !UserDefaults.standard.bool(forKey: "user.onboarding.done") { showOnboarding() }
                 #if DEBUG
                 // Looking at the open notch without a click: `open … --args -BlinkOpenNotch -notch.tab tasks`.
                 if ProcessInfo.processInfo.arguments.contains("-BlinkOpenNotch") { showNotch() }
@@ -195,6 +197,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow?.orderFrontRegardless()
     }
 
+    private var onboardingWindow: NSWindow?
+    private var tourWindow: NSWindow?
+
+    /// The notch edition's first run: one big black window (UserOnboarding), then the tour.
+    func showOnboarding() {
+        guard let app else { return }
+        if onboardingWindow == nil {
+            let view = UserOnboarding { [weak self] in self?.finishOnboarding() }.environment(app)
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.backgroundColor = .black
+            window.isReleasedWhenClosed = false
+            onboardingWindow = window
+        }
+        // Nearly the whole screen, like a full-screen app, without moving to a separate Space.
+        if let screen = NSScreen.main { onboardingWindow?.setFrame(screen.visibleFrame, display: true) }
+        NSApp.activate()
+        onboardingWindow?.makeKeyAndOrderFront(nil)
+        onboardingWindow?.orderFrontRegardless()
+    }
+
+    private func finishOnboarding() {
+        UserDefaults.standard.set(true, forKey: "user.onboarding.done")
+        onboardingWindow?.close()
+        guard let app else { return }
+        let tour = MeetBlinkTour(onFinish: { [weak self] in self?.tourWindow?.close() }).environment(app)
+        let window = NSWindow(contentViewController: NSHostingController(rootView: tour))
+        window.styleMask = [.titled, .closable, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isReleasedWhenClosed = false
+        // Like a film: only the close button, which skips it.
+        window.standardWindowButton(.miniaturizeButton)?.isHidden = true
+        window.standardWindowButton(.zoomButton)?.isHidden = true
+        window.center()
+        tourWindow = window
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+    }
+
     func showNotch() { notch?.open() }
     func askBlink() { notch?.toggleChat() }
     func showClipboard() { notch?.toggleClipboard() }
@@ -218,6 +262,16 @@ struct MenuBarContent: View {
     @AppStorage(AssistantName.key) private var name: String?
 
     var body: some View {
+        if model.needsAccount {
+            Button("Sign In to Start Your Trial…") { model.askToSignIn() }
+            Divider()
+            Button("Quit Blink") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        } else {
+            menu
+        }
+    }
+
+    @ViewBuilder private var menu: some View {
         if model.locked {
             Text("Blink is locked")
         } else {

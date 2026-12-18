@@ -16,7 +16,11 @@ struct MeetBlinkTour: View {
     @State private var approved = false
     @FocusState private var focused: Bool
 
-    private static let count = 7
+    /// Which chapters show: the notch edition has no approvals and no app window with a bar, so it skips those two.
+    private static let shown: [Int] = AppModel.isNotchEdition ? [1, 2, 5, 6] : [1, 2, 3, 4, 5, 6]
+    private static let count = shown.count + 1
+    /// The chapter on screen (1-based in `chapters`), for a page position.
+    private static func chapterAt(_ page: Int) -> Chapter { chapters[shown[page - 1] - 1] }
 
     var body: some View {
         ZStack {
@@ -56,7 +60,7 @@ struct MeetBlinkTour: View {
         // Closed any way (Skip, Start, the red button, ⌘W): seen. Help › Show Tour resets it.
         .onDisappear { tourDone = true }
         .onChange(of: chapter) {
-            AccessibilityNotification.Announcement("Chapter \(chapter + 1) of \(Self.count). \(chapter == 0 ? "Meet Blink." : Self.chapters[chapter - 1].title.replacingOccurrences(of: "\n", with: " "))").post()
+            AccessibilityNotification.Announcement("Chapter \(chapter + 1) of \(Self.count). \(chapter == 0 ? "Meet Blink." : Self.chapterAt(chapter).title.replacingOccurrences(of: "\n", with: " "))").post()
         }
         .onKeyPress(.rightArrow) { go(1); return .handled }
         .onKeyPress(.leftArrow) { go(-1); return .handled }
@@ -64,7 +68,10 @@ struct MeetBlinkTour: View {
         .accessibilityLabel("Meet Blink, chapter \(chapter + 1) of \(Self.count)")
     }
 
-    private func finish() { dismissWindow(id: "tour") }
+    /// The notch edition hosts the tour in its own window and closes it here.
+    var onFinish: (() -> Void)?
+
+    private func finish() { if let onFinish { onFinish() } else { dismissWindow(id: "tour") } }
 
     // MARK: Chapters
 
@@ -82,7 +89,8 @@ struct MeetBlinkTour: View {
                     .font(.system(size: 26, weight: .semibold))
                     .tracking(-0.4)
                     .foregroundStyle(.white.opacity(0.85))
-                Text("A small assistant that lives in your notch. It knows your calendar, tasks, notes and habits, and it asks before it acts.")
+                Text(AppModel.isNotchEdition ? "A small assistant that lives in your notch. Your calendar, tasks, notes and habits, one click on the eyes away."
+                                             : "A small assistant that lives in your notch. It knows your calendar, tasks, notes and habits, and it asks before it acts.")
                     .font(.system(size: 16))
                     .foregroundStyle(.white.opacity(0.6))
                     .multilineTextAlignment(.center)
@@ -100,7 +108,7 @@ struct MeetBlinkTour: View {
     }
 
     private func page(_ index: Int) -> some View {
-        let c = Self.chapters[index - 1]
+        let c = Self.chapterAt(index)
         return HStack(alignment: .center, spacing: 64) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(c.kicker.uppercased())
@@ -136,7 +144,7 @@ struct MeetBlinkTour: View {
                 }
             }
             .frame(width: 360, alignment: .leading)
-            scene(index)
+            scene(Self.shown[index - 1])
                 .frame(width: 520, height: 340)
                 .accessibilityHidden(true)
         }
@@ -189,7 +197,7 @@ struct MeetBlinkTour: View {
         }
         .overlay {
             // ⌘⏎ approves the sample card, as it approves real ones in the notch.
-            if chapter == 3 {
+            if chapter > 0, Self.shown[chapter - 1] == 3 {
                 Button("Approve the Sample Card") { withAnimation(Tokens.Motion.success.animation) { approved = true } }
                     .keyboardShortcut(.return, modifiers: .command)
                     .opacity(0)
@@ -226,12 +234,19 @@ struct MeetBlinkTour: View {
         Chapter(kicker: "One bar, every page", title: "Type anywhere\nin the app.",
                 line: "The bar at the bottom of every page knows where you are: tasks on Tasks, notes on Notes, a question anywhere else.",
                 keys: ["⌘", "L"]),
-        Chapter(kicker: "Everything you copied", title: "Find it again\nin a second.",
-                line: "Blink keeps what you copy on this Mac, and finds any note, task or reminder as you type. Passwords are never kept.",
-                keys: ["⌃", "⌥", "V"], action: .clipboard, actionTitle: "Open Clipboard"),
-        Chapter(kicker: "You're all set", title: "That's Blink.",
-                line: "Press ⌘/ any time to see every shortcut, and Help › Show Tour to watch this again. Your day is one glance up.",
-                keys: ["⌘", "/"]),
+        AppModel.isNotchEdition
+            ? Chapter(kicker: "Pocket", title: "Everything you copied,\nin one place.",
+                      line: "Blink keeps what you copy on this Mac, and anything you drop on the notch. Click one to copy it again. Passwords are never kept.",
+                      keys: ["⌃", "⌥", "V"], action: .clipboard, actionTitle: "Open Pocket")
+            : Chapter(kicker: "Everything you copied", title: "Find it again\nin a second.",
+                      line: "Blink keeps what you copy on this Mac, and finds any note, task or reminder as you type. Passwords are never kept.",
+                      keys: ["⌃", "⌥", "V"], action: .clipboard, actionTitle: "Open Clipboard"),
+        AppModel.isNotchEdition
+            ? Chapter(kicker: "You're all set", title: "That's Blink.",
+                      line: "Click the eyes any time. The gear in the notch has your shortcuts, Blink's eyes and everything else.")
+            : Chapter(kicker: "You're all set", title: "That's Blink.",
+                      line: "Press ⌘/ any time to see every shortcut, and Help › Show Tour to watch this again. Your day is one glance up.",
+                      keys: ["⌘", "/"]),
     ]
 }
 

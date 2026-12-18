@@ -5,13 +5,12 @@ import SwiftUI
 
 /// The open notch of Blink for Users (ADR-0007 §2): one tab per kind of thing, each with its own add.
 enum NotchTab: String, CaseIterable, Identifiable {
-    case today, tasks, reminders, notes, habits, timer, pocket
+    case today, todo, notes, habits, timer, pocket
     var id: Self { self }
     var title: String {
         switch self {
         case .today: "Today"
-        case .tasks: "Tasks"
-        case .reminders: "Reminders"
+        case .todo: "To-do"
         case .notes: "Notes"
         case .habits: "Habits"
         case .timer: "Timer"
@@ -94,8 +93,7 @@ struct NotchTabsView<Today: View>: View {
                 today()
                 MacHealthCard()
             }
-        case .tasks: TasksPage(app: app)
-        case .reminders: RemindersPage(app: app)
+        case .todo: TodoPage(app: app)
         case .notes: NotesPage(app: app)
         case .habits: HabitsPage(app: app)
         case .timer: TimerPage(app: app)
@@ -165,30 +163,63 @@ private struct Row<Trailing: View>: View {
     }
 }
 
-private func whenText(_ date: Date?) -> String? {
-    date.map { $0.formatted(.dateTime.weekday(.abbreviated).hour().minute()) }
-}
 
-private struct TasksPage: View {
+/// Tasks and reminders in one list (ADR-0007 amended): what's added goes to Apple Reminders, so it syncs to the iPhone and
+/// a time makes it alert. Today's calendar events show on top; Blink tasks made before the merge stay until ticked.
+private struct TodoPage: View {
     let app: AppModel
+    @State private var asking = false
+
+    private var events: [AgendaEvent] {
+        app.agenda.events.filter { Calendar.current.isDateInToday($0.start) && $0.end > .now }
+    }
+    private struct Todo: Identifiable { let id: String; let title: String; let due: Date?; let timed: Bool }
+    /// Reminders and older Blink tasks as one list: overdue and timed first (soonest first), then the ones without a date.
+    private var todos: [Todo] {
+        (app.allReminders.map { Todo(id: $0.id, title: $0.title, due: $0.due, timed: $0.timed) }
+         + app.openTasks.map { Todo(id: $0.id, title: $0.title, due: $0.dueAt, timed: true) })
+            .sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
+    }
+
     var body: some View {
         VStack(spacing: 10) {
-            TabAddField(prompt: "Add a task, like “call mum friday 5pm”") { text in
+            TabAddField(prompt: "Add a to-do, like “call mum friday 5pm”") { text in
                 let parsed = TaskInput.parse(text)
-                Task { await app.run(.task(title: parsed.title, due: parsed.due)) }
+                // Without Reminders allowed, it's kept in Blink so nothing typed is lost.
+                Task { await app.run(app.calendarAccess == .granted ? .remind(title: parsed.title, due: parsed.due)
+                                                                    : .task(title: parsed.title, due: parsed.due)) }
+            }
+            if app.calendarAccess != .granted {
+                HStack {
+                    Text("Allow Calendar and Reminders to see your day and sync to-dos to your iPhone.")
+                        .font(.callout).foregroundStyle(.white.opacity(0.6))
+                    Spacer(minLength: 8)
+                    Button(asking ? "Asking…" : "Allow") {
+                        asking = true
+                        Task { await app.connectCalendar(); asking = false }
+                    }
+                    .buttonStyle(PressStyle())
+                    .font(.callout.weight(.semibold))
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .background(.white.opacity(0.14), in: .capsule)
+                    .disabled(asking || app.calendarAccess == .denied)
+                }
             }
             ScrollView {
                 VStack(spacing: 6) {
-                    if app.openTasks.isEmpty { EmptyLine(text: "Nothing to do. Tasks you add show here.") }
-                    ForEach(app.openTasks) { task in
+                    if events.isEmpty && todos.isEmpty {
+                        EmptyLine(text: "Nothing to do. Add a time and it reminds you, like a reminder.")
+                    }
+                    ForEach(events) { event in
                         HStack(spacing: 10) {
-                            Button { Task { await app.toggle(task) } } label: {
-                                Image(systemName: "circle").font(.title3).foregroundStyle(.white.opacity(0.6))
-                            }
-                            .buttonStyle(PressStyle())
-                            .accessibilityLabel("Mark \(task.title) done")
-                            Row(title: task.title, detail: whenText(task.dueAt)) { EmptyView() }
+                            Image(systemName: "calendar").font(.title3).foregroundStyle(.blue).frame(width: 22)
+                            Row(title: event.title,
+                                detail: "\(event.start.formatted(date: .omitted, time: .shortened)) – \(event.end.formatted(date: .omitted, time: .shortened))") { EmptyView() }
                         }
+                        .accessibilityElement(children: .combine)
+                    }
+                    ForEach(todos) { todo in
+                        todoRow(title: todo.title, due: todo.due, timed: todo.timed) { await app.complete(id: todo.id) } // tasks or reminders by id
                     }
                 }
             }
@@ -197,36 +228,34 @@ private struct TasksPage: View {
             .fixedSize(horizontal: false, vertical: true)
         }
     }
-}
 
-private struct RemindersPage: View {
-    let app: AppModel
-    var body: some View {
-        VStack(spacing: 10) {
-            TabAddField(prompt: "Remind me to…, like “pay rent tomorrow 9am”") { text in
-                let parsed = TaskInput.parse(text)
-                Task { await app.run(.remind(title: parsed.title, due: parsed.due)) }
+    private func todoRow(title: String, due: Date?, timed: Bool, done: @escaping () async -> Void) -> some View {
+        let overdue = due.map { timed ? $0 < .now : !Calendar.current.isDateInToday($0) && $0 < .now } ?? false
+        let detail = due.map { date in
+            let cal = Calendar.current
+            // "Today 17:00", "Tomorrow", "Sun 10:00": the day as people say it.
+            let day = cal.isDateInToday(date) ? "Today" : cal.isDateInTomorrow(date) ? "Tomorrow" : cal.isDateInYesterday(date) ? "Yesterday"
+                : date.formatted(.dateTime.weekday(.abbreviated).day().month())
+            let when = timed ? "\(day) \(date.formatted(date: .omitted, time: .shortened))" : day
+            return overdue ? "Overdue · \(when)" : when
+        }
+        return HStack(spacing: 10) {
+            Button { Task { await done() } } label: {
+                Image(systemName: "circle").font(.title3).foregroundStyle(overdue ? .orange : .white.opacity(0.6))
             }
-            if app.calendarAccess != .granted {
-                EmptyLine(text: "Allow Reminders in System Settings › Privacy & Security to see them here.")
-            }
-            ScrollView {
-                VStack(spacing: 6) {
-                    if app.calendarAccess == .granted && app.agenda.reminders.isEmpty { EmptyLine(text: "No reminders due today.") }
-                    ForEach(app.agenda.reminders) { reminder in
-                        HStack(spacing: 10) {
-                            Button { Task { await app.complete(id: reminder.id) } } label: {
-                                Image(systemName: "circle").font(.title3).foregroundStyle(.orange)
-                            }
-                            .buttonStyle(PressStyle())
-                            .accessibilityLabel("Mark \(reminder.title) done")
-                            Row(title: reminder.title, detail: reminder.timed ? whenText(reminder.due) : "Today") { EmptyView() }
-                        }
-                    }
+            .buttonStyle(PressStyle())
+            .frame(width: 22)
+            .accessibilityLabel("Mark \(title) done")
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body).lineLimit(1)
+                    if let detail { Text(detail).font(.caption).foregroundStyle(overdue ? .orange : .white.opacity(0.55)) }
                 }
+                Spacer(minLength: 8)
+                if timed && due != nil { Image(systemName: "bell").font(.caption).foregroundStyle(.white.opacity(0.4)).accessibilityLabel("Reminds you") }
             }
-                .frame(maxHeight: tabListHeight)
-                .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(.white.opacity(0.05), in: .rect(cornerRadius: 12))
         }
     }
 }
@@ -295,7 +324,7 @@ private struct HabitsPage: View {
                     ForEach(today) { habit in
                         let answer = app.answerToday(habit)
                         let progress = app.progress(habit)
-                        Row(title: habit.name, detail: progress.of > 0 ? "kept \(progress.kept) of \(progress.of)" : nil) {
+                        Row(title: habit.name, detail: progress.kept > 0 ? "kept \(progress.kept) of \(progress.of)" : nil) {
                             HStack(spacing: 6) {
                                 answerButton("Done", .done, current: answer, tint: .green, habit: habit)
                                 answerButton("Not today", .notToday, current: answer, tint: .white, habit: habit)

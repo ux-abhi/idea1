@@ -98,6 +98,8 @@ final class AppModel {
 
     /// Opens Settings from anywhere (the notch, a prompt), captured from the window's scene; works with it closed too.
     var settingsOpener: (() -> Void)?
+    /// Notch edition: shows the black setup window (sign-in, calendars, AI, shortcuts), opened by the app delegate.
+    var onboardingOpener: (() -> Void)?
     /// Settings shown as a sheet in the Blink window: a separate Settings window jumps to another desktop when the
     /// window is full screen.
     var settingsInWindow = false
@@ -239,7 +241,7 @@ final class AppModel {
     /// Notes and tasks. Edits apply here at once; `unsaved` holds ids whose latest edit hasn't reached the server.
     private(set) var items: [BlinkItem] = [] {
         // The notch edition has no server: every change is written to this Mac at once.
-        didSet { if Self.isNotchEdition, items != oldValue { saveLocalItems() } }
+        didSet { if Self.isNotchEdition, !Self.showingSample, items != oldValue { saveLocalItems() } }
     }
     private var unsaved: Set<String> = []
     private var onServer: Set<String> = []
@@ -331,9 +333,47 @@ final class AppModel {
         #endif
     }
 
+    /// Notch edition (ADR-0007 amended): a Blink Cloud account for the trial and licence only. Never set as `server`,
+    /// so nothing else (notes, chat, sync) reaches Blink Cloud.
+    private(set) var cloudAccount: BlinkServer?
+    /// The signed-in Apple account's email (or Apple's private relay address); nil when signed out.
+    private(set) var accountEmail: String?
+
+    /// Notch edition: nothing of Blink shows until someone signs in (the eyes stay, and lead to Settings › Account).
+    var needsAccount: Bool { Self.isNotchEdition && accountEmail == nil && !Self.showingSample }
+
+    /// Debug screenshots with made-up content (SampleData): nothing is saved while it shows.
+    static var showingSample: Bool {
+        #if DEBUG && os(macOS)
+        SampleData.set != nil
+        #else
+        false
+        #endif
+    }
+
+    /// The setup window, for everything that's tried before signing in.
+    func askToSignIn() { onboardingOpener?() }
+
+    func signOutOfAccount() async {
+        await cloudAccount?.signOut()
+        accountEmail = nil
+    }
+
     func load() async {
         guard screen == .loading else { return }
         if Self.isNotchEdition {
+            if let cloud = Self.cloud, let config = try? ServerConfig.validate(url: cloud.url, key: cloud.key) {
+                cloudAccount = BlinkServer(config: config, keychain: keychain) // its saved session signs back in by itself
+                accountEmail = cloudAccount?.savedEmail
+            }
+            #if DEBUG && os(macOS)
+            if let sample = SampleData.set {
+                items = SampleData.items(sample)
+                (habits, habitAnswers) = SampleData.habits(sample)
+                screen = .home
+                return
+            }
+            #endif
             items = LocalItems.load()
             screen = .home
             if calendarAccess == .granted { await startCalendar() }
@@ -409,6 +449,10 @@ final class AppModel {
 
     /// Days left of the 7-day Pro trial on Blink Cloud (ProTrial); 0 on an own server or once it's over.
     var trialDaysLeft: Int {
+        if Self.isNotchEdition {
+            guard accountEmail != nil, let created = cloudAccount?.accountCreated else { return 0 }
+            return ProTrial.daysLeft(accountCreated: created)
+        }
         guard onCloud, let created = server?.accountCreated else { return 0 }
         return ProTrial.daysLeft(accountCreated: created)
     }
@@ -429,9 +473,10 @@ final class AppModel {
 
     /// Blink Cloud sign-in or sign-up (Apple; Google and the emailed code are hidden). Returns a sentence to show when it fails.
     func cloudSignIn(_ attempt: (BlinkServer) async throws -> String) async -> String? {
-        guard let server else { return nil }
+        guard let server = Self.isNotchEdition ? cloudAccount : server else { return nil }
         do {
             let account = try await attempt(server)
+            if Self.isNotchEdition { accountEmail = account; return nil } // the account holds the trial and licence only
             Self.noteSignedIn(account)
             email = account
             signInNotice = nil
@@ -1491,7 +1536,7 @@ final class AppModel {
                 return saveProblem
             }
             do {
-                let id = try await calendarReader.addReminder(title, due: due)
+                let id = try await calendarReader.addReminder(title, due: due, alert: Self.isNotchEdition)
                 await reloadAgenda()
                 offerUndo("Reminder added: \(title)\(when(due))") { [weak self] in
                     await self?.writeReminder { try await self?.calendarReader.deleteReminder(id: id) }
@@ -1543,6 +1588,7 @@ final class AppModel {
     /// within 10 minutes), else untitled notes.
     /// Starts dictation, or ends it and types what was said where the owner was typing.
     func toggleDictation() async {
+        if needsAccount { return askToSignIn() }
         if dictation.isListening, dictation.purpose == .command { return await runCommand() }
         guard dictation.isListening else {
             // Only someone with a working Groq key is asked; without one the Mac's own speech to text is used.
@@ -1577,6 +1623,7 @@ final class AppModel {
 
     /// ⌃⌥B: listens for a command ("open Chrome and play Alphas"), which runs once the owner pauses or presses it again.
     func toggleCommand() async {
+        if needsAccount { return askToSignIn() }
         if dictation.isListening { return dictation.purpose == .command ? await runCommand() : await toggleDictation() }
         Dictation.askGroqOnce()
         if let problem = await dictation.start(language: MeetingRecorder.language, purpose: .command, quiet: { [weak self] in

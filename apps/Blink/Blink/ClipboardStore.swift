@@ -16,6 +16,9 @@ final class ClipboardStore {
     @ObservationIgnored private var timer: Timer?
 
     init() {
+        #if DEBUG
+        if let sample = SampleData.set { history = ClipboardHistory(items: SampleData.pocket(sample)); return } // never saved
+        #endif
         history = Self.load()
         syncTimer()
         // Pause lives in UserDefaults (Settings and the notch both flip it), so follow it from there.

@@ -14,9 +14,12 @@ public struct BlinkEyes: View {
     @AppStorage(EyeStyle.shapeKey) private var savedShape = EyeStyle.Shape.pill
     /// Settings' shape tiles show each shape without saving it.
     public var shapeOverride: EyeStyle.Shape?
-    private var shape: EyeStyle.Shape { shapeOverride ?? savedShape }
-    @AppStorage(EyeStyle.colourKey) private var colour = EyeStyle.Colour.mood
-    @AppStorage(EyeStyle.sizeKey) private var size = EyeStyle.Size.medium
+    private var shape: EyeStyle.Shape { shapeOverride ?? (notchGap == nil ? .pill : savedShape) }
+    @AppStorage(EyeStyle.colourKey) private var savedColour = EyeStyle.Colour.mood
+    @AppStorage(EyeStyle.sizeKey) private var savedSize = EyeStyle.Size.medium
+    // The user's look is for the notch; the big panda-patch eyes (setup, tour) always keep Blink's own.
+    private var colour: EyeStyle.Colour { notchGap == nil ? .mood : savedColour }
+    private var size: EyeStyle.Size { notchGap == nil ? .medium : savedSize }
     @AppStorage(EyeStyle.blinksKey) private var blinks = true
     private var tint: Color { colour.color ?? mood.tint.color }
     @State private var pose: EyePose

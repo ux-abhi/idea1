@@ -565,7 +565,7 @@ private struct CloudSignIn: View {
 /// The value moment: connect Apple and Google calendars on one screen and see your real next meeting, the way Blink
 /// will bring it up in the notch.
 private struct CalendarStep: View {
-    static var googleAvailable: Bool { GoogleSignIn.client != nil }
+    static var googleAvailable: Bool { GoogleSignIn.client != nil && !AppModel.isNotchEdition } // Google goes through the server
     @Environment(AppModel.self) private var model
     let next: () -> Void
     @State private var asking = false
@@ -761,6 +761,153 @@ private struct AboutStep: View {
         }
         // Load this account first (keys, AI status) so Blink opens on what's really set up.
         .task { await model.refresh() }
+    }
+}
+
+// MARK: Blink for Users (notch edition)
+
+/// The notch edition's first run, in the same black window as Blink's: welcome, Sign in with Apple (starts the trial),
+/// calendars, the Groq key, the shortcuts, then the tour. Nothing else of Blink shows until it's done.
+struct UserOnboarding: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("user.onboarding.welcomed") private var welcomed = false
+    @AppStorage("user.onboarding.calendarSeen") private var calendarSeen = false
+    @AppStorage("user.onboarding.aiSeen") private var aiSeen = false
+    @AppStorage("user.onboarding.shortcutsSeen") private var shortcutsSeen = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Closes the window and starts the tour.
+    let finish: () -> Void
+
+    enum Step: CaseIterable { case welcome, account, calendar, ai, shortcuts, done }
+
+    private var step: Step {
+        !welcomed ? .welcome : model.needsAccount ? .account : !calendarSeen ? .calendar : !aiSeen ? .ai : !shortcutsSeen ? .shortcuts : .done
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 22) {
+                Group {
+                    switch step {
+                    case .welcome: WelcomeStep { welcomed = true }
+                    case .account:
+                        VStack(spacing: 28) {
+                            HeroEyes(size: 0.8)
+                            StepCard(title: "Start your 7-day trial", subtitle: "Every part of Blink, free for 7 days. No card.") {
+                                CloudSignIn()
+                                Text("Your notes, tasks and habits stay on this Mac.").font(.footnote).foregroundStyle(.tertiary)
+                            }
+                        }
+                    case .calendar: CalendarStep { calendarSeen = true }
+                    case .ai: UserAIStep { aiSeen = true }
+                    case .shortcuts: ShortcutsStep { shortcutsSeen = true }
+                    case .done:
+                        VStack(spacing: 28) {
+                            HeroEyes(mood: .celebrate, size: 0.9)
+                            StepCard(title: "You're all set", subtitle: "Blink lives in the notch. Click the eyes any time.") {
+                                Button("Continue", action: finish)
+                                    .buttonStyle(.pill)
+                                    .keyboardShortcut(.defaultAction)
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: 520)
+                .transition(reduceMotion ? .opacity : .asymmetric(insertion: .offset(y: 16).combined(with: .opacity), removal: .opacity))
+                if step != .welcome {
+                    let shown = Step.allCases.filter { $0 != .welcome }
+                    StepDots(current: (shown.firstIndex(of: step) ?? 0) + 1, count: shown.count).padding(.top, 8)
+                }
+            }
+            .padding(40)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : Tokens.Motion.content.animation, value: step)
+        }
+        .environment(\.colorScheme, .dark)
+        .foregroundStyle(.white)
+    }
+}
+
+/// The Groq key, kept in this Mac's Keychain (the notch edition has no server to hold it).
+private struct UserAIStep: View {
+    let next: () -> Void
+    @State private var key = ""
+    @State private var problem: String?
+    private var trimmed: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        StepCard(title: "Your AI", subtitle: "Blink's smarter AI runs on your own free Groq key, so you never pay us for it.") {
+            if GroqKey.current != nil {
+                Label("Your Groq key is saved.", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.title3)
+                Button("Continue", action: next).buttonStyle(.pill).keyboardShortcut(.defaultAction)
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    SecureField("Groq key", text: $key, prompt: Text("Paste your key, gsk_…"))
+                        .textFieldStyle(.plain)
+                        .font(.title3)
+                        .onSubmit(save)
+                    Divider().overlay(.white.opacity(0.12))
+                    Link("How to get a free key (2 minutes) ›", destination: AIStep.guide).font(.callout)
+                }
+                .blinkTile()
+                if let problem {
+                    Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
+                }
+                Button("Save Key", action: save)
+                    .buttonStyle(.pill)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(trimmed.isEmpty)
+                    .padding(.top, 6)
+                Button("Skip for now", action: next).buttonStyle(.quiet)
+                Text("Without a key, Blink uses Apple's free AI on this Mac. Add one any time in Settings › AI.")
+                    .font(.footnote).foregroundStyle(.tertiary).multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    private func save() {
+        guard GroqKey.isValid(trimmed) else {
+            problem = "That doesn't look like a Groq key. It starts with gsk_. Copy it again from console.groq.com."
+            return
+        }
+        do { try GroqKey.save(trimmed); key = ""; next() } catch {
+            problem = "Couldn't save the key on this Mac. Try again."
+        }
+    }
+}
+
+/// The few shortcuts worth knowing on day one, with the keys as they're set now.
+private struct ShortcutsStep: View {
+    let next: () -> Void
+    private let shown: [(BlinkShortcut, String)] = [
+        (.ask, "Ask Blink anything, from any app"),
+        (.clipboard, "Open Pocket: everything you copied or dropped"),
+        (.search, "Find any note, task or reminder"),
+        (.dictate, "Dictate into any app"),
+    ]
+
+    var body: some View {
+        StepCard(title: "Your shortcuts", subtitle: "Blink is always one key away. Change them in Settings › Shortcuts.") {
+            VStack(spacing: 0) {
+                ForEach(Array(shown.enumerated()), id: \.offset) { index, item in
+                    if index > 0 { Divider().overlay(.white.opacity(0.08)).padding(.vertical, 12) }
+                    HStack {
+                        Text(item.1).font(.title3)
+                        Spacer(minLength: 16)
+                        Text(item.0.combo?.label ?? "Off")
+                            .font(.title3.monospaced().weight(.medium))
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(.white.opacity(0.1), in: .rect(cornerRadius: 8, style: .continuous))
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .blinkTile()
+            Button("Continue", action: next)
+                .buttonStyle(.pill)
+                .keyboardShortcut(.defaultAction)
+                .padding(.top, 6)
+        }
     }
 }
 

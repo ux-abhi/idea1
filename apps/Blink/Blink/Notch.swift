@@ -556,6 +556,7 @@ final class NotchController {
     }
 
     private func dropped(_ providers: [NSItemProvider]) -> Bool {
+        if app.needsAccount { app.askToSignIn(); return false }
         guard clipboard.keep(providers) else { return false }
         let text = "Kept in Pocket"
         model.mood = .done
@@ -775,6 +776,7 @@ final class NotchController {
 
     /// While Blink is locked the notch stays shut; the window comes forward with its unlock prompt instead.
     private func showLockInstead() -> Bool {
+        if app.needsAccount { app.askToSignIn(); return true }
         guard app.locked else { return false }
         app.showWindow()
         return true
@@ -835,7 +837,7 @@ final class NotchController {
     private func set(_ level: NotchModel.Level) {
         // The app lock covers the notch too: cues and the morning brief can't open it over the lock (§36.5).
         // Peeks too: they show meeting titles, mail senders and spending.
-        if level != .rest && app.locked { return }
+        if level != .rest && (app.locked || app.needsAccount) { return }
         let m = Tokens.Motion.self
         let spring = switch level {
         case .rest: m.close
@@ -1894,7 +1896,7 @@ struct ClipboardPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.5))
-                TextField("Search clipboard", text: $query)
+                TextField(Self.tiles ? "Search Pocket" : "Search clipboard", text: $query)
                     .textFieldStyle(.plain)
                     .focused($focused)
                     .onSubmit { if items.indices.contains(current) { pick(items[current]) } }
