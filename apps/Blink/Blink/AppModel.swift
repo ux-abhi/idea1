@@ -404,7 +404,9 @@ final class AppModel {
     func cloudSignIn(_ attempt: (BlinkServer) async throws -> String) async -> String? {
         guard let server else { return nil }
         do {
-            email = try await attempt(server)
+            let account = try await attempt(server)
+            Self.noteSignedIn(account)
+            email = account
             signInNotice = nil
             signedOutOnPurpose = false
             screen = .home // Home checks in when it appears, which creates the profile on a first sign-in
@@ -425,11 +427,23 @@ final class AppModel {
         }
     }
 
+    /// Onboarding belongs to an account: another account signing in on this Mac walks through calendars, AI and the
+    /// tour again; the same account signing back in (say, after its session ended) goes straight to Blink.
+    static func noteSignedIn(_ account: String, defaults: UserDefaults = .standard) {
+        let last = defaults.string(forKey: "onboarding.account")
+        defaults.set(account, forKey: "onboarding.account")
+        guard let last, last != account else { return } // nil: an install from before this was noted keeps its onboarding
+        for key in ["onboarding.done", "onboarding.calendarSeen", "onboarding.googleSeen", "onboarding.aiSeen", "tour.v1.done"] {
+            defaults.set(false, forKey: key)
+        }
+    }
+
     /// Returns a sentence to show when sign-in fails.
     func signIn(email: String, password: String) async -> String? {
         guard let server else { return nil }
         do {
             self.email = try await server.signIn(email: email, password: password)
+            Self.noteSignedIn(self.email ?? email)
             signInNotice = nil
             signedOutOnPurpose = false
             // The saved login works here: note which server it's for, so it can sign in by itself next time.
