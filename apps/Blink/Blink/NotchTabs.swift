@@ -363,7 +363,7 @@ struct HabitWeek: View {
         .background(.white.opacity(0.07), in: .rect(cornerRadius: Tokens.Radius.tile, style: .continuous))
     }
 
-    private static let cell: CGFloat = 32
+    private static let cell: CGFloat = 25
 
     /// "15 – 21 Dec", or "29 Dec – 4 Jan" across months.
     private var range: String {
@@ -393,33 +393,32 @@ struct HabitWeek: View {
         let name = "\(habit.name), \(day.formatted(.dateTime.weekday(.wide)))"
         return ZStack {
             HStack(spacing: 0) { // the line joining days kept in a row
-                Rectangle().fill(joinLeft ? tint : .clear).frame(height: 3)
-                Rectangle().fill(joinRight ? tint : .clear).frame(height: 3)
+                Rectangle().fill(joinLeft ? tint : .clear).frame(height: 2)
+                Rectangle().fill(joinRight ? tint : .clear).frame(height: 2)
             }
             Button {
                 Task { await app.answer(habit, answer == .done ? nil : .done, on: day) }
             } label: {
                 // A glass block: faded until kept, then filled with the habit's colour and a check.
                 let done = answer == .done
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
                     .fill(done ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(tint.opacity(open ? 0.18 : 0.08)))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
                             .fill(LinearGradient(colors: [.white.opacity(done ? 0.35 : 0.12), .clear], startPoint: .top, endPoint: .center))
                     }
                     .overlay {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
                             .strokeBorder(.white.opacity(done ? 0.35 : 0.1), lineWidth: 0.5)
                     }
                     .overlay {
                         switch answer {
-                        case .done: Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(.white)
-                        case .skipped, .notToday: Image(systemName: "minus").font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.5))
-                        case nil: EmptyView()
+                        case .skipped, .notToday: Image(systemName: "minus").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                        case .done, nil: EmptyView() // kept is just the filled box
                         }
                     }
-                    .shadow(color: done ? tint.opacity(0.45) : .clear, radius: 4)
-                    .frame(width: 24, height: 24)
+                    .shadow(color: done ? tint.opacity(0.45) : .clear, radius: 3)
+                    .frame(width: 17, height: 17)
                     .contentShape(.rect)
             }
             .buttonStyle(PressStyle())
