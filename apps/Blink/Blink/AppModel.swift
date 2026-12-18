@@ -118,7 +118,8 @@ final class AppModel {
     }
 
     /// Off by default: the notch hides from screenshots, recordings and screen sharing (§36.1). On for demo videos.
-    var notchInRecordings = UserDefaults.standard.bool(forKey: "notch.inRecordings") {
+    /// Blink for Users shows the notch in screenshots unless turned off (people share it); the owner's Blink hides it (§36.1).
+    var notchInRecordings = UserDefaults.standard.object(forKey: "notch.inRecordings") as? Bool ?? AppModel.isNotchEdition {
         didSet { UserDefaults.standard.set(notchInRecordings, forKey: "notch.inRecordings") }
     }
 

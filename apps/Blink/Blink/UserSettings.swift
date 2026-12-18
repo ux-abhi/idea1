@@ -112,6 +112,7 @@ enum NotchTabsShown {
 }
 
 private struct NotchPage: View {
+    @Environment(AppModel.self) private var app
     @AppStorage(RestStyle.key) private var restStyle = RestStyle.ears
     @AppStorage(NotchTabsShown.key) private var hiddenTabs = ""
 
@@ -134,6 +135,11 @@ private struct NotchPage: View {
                         }))
                 }
             } header: { Text("Tabs") } footer: { Text("Today is always there: the notch opens on it.") }
+            Section {
+                Toggle("Show in screenshots and screen sharing", isOn: Bindable(app).notchInRecordings)
+            } footer: {
+                Text("Turn off to keep your to-dos, notes and meetings out of screen shares and recordings.")
+            }
         }
         .formStyle(.grouped)
     }
