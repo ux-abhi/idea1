@@ -11,6 +11,14 @@ public struct BlinkEyes: View {
     public var notchGap: CGFloat?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(EyeStyle.shapeKey) private var savedShape = EyeStyle.Shape.pill
+    /// Settings' shape tiles show each shape without saving it.
+    public var shapeOverride: EyeStyle.Shape?
+    private var shape: EyeStyle.Shape { shapeOverride ?? savedShape }
+    @AppStorage(EyeStyle.colourKey) private var colour = EyeStyle.Colour.mood
+    @AppStorage(EyeStyle.sizeKey) private var size = EyeStyle.Size.medium
+    @AppStorage(EyeStyle.blinksKey) private var blinks = true
+    private var tint: Color { colour.color ?? mood.tint.color }
     @State private var pose: EyePose
     @State private var moodStart = Date.now
     @State private var blinking = false
@@ -18,7 +26,8 @@ public struct BlinkEyes: View {
     @State private var thinkingFrozen = false
     @State private var burstStart: Date?
 
-    public init(mood: Mood, blinkTrigger: Int = 0, notchGap: CGFloat? = nil) {
+    public init(mood: Mood, blinkTrigger: Int = 0, notchGap: CGFloat? = nil, shape: EyeStyle.Shape? = nil) {
+        self.shapeOverride = shape
         self.mood = mood
         self.blinkTrigger = blinkTrigger
         self.notchGap = notchGap
@@ -38,14 +47,16 @@ public struct BlinkEyes: View {
                     if let notchGap {
                         // One eye centred in each ear beside the camera.
                         let ear = max((w - notchGap) / 2, 0)
+                        let eyeH = h * 0.5 * size.scale
                         HStack(spacing: notchGap) {
-                            eye(eyeW: h * 0.3, eyeH: h * 0.5, slot: CGSize(width: ear, height: h), t: t, mirrored: false, patch: false)
-                            eye(eyeW: h * 0.3, eyeH: h * 0.5, slot: CGSize(width: ear, height: h), t: t, mirrored: true, patch: false)
+                            eye(eyeW: eyeH * shape.widthRatio, eyeH: eyeH, slot: CGSize(width: ear, height: h), t: t, mirrored: false, patch: false)
+                            eye(eyeW: eyeH * shape.widthRatio, eyeH: eyeH, slot: CGSize(width: ear, height: h), t: t, mirrored: true, patch: false)
                         }
                     } else {
+                        let eyeH = w * 0.25 * size.scale
                         HStack(spacing: w * 0.2) {
-                            eye(eyeW: w * 0.15, eyeH: w * 0.25, slot: CGSize(width: w * 0.34, height: w * 0.42), t: t, mirrored: false, patch: true)
-                            eye(eyeW: w * 0.15, eyeH: w * 0.25, slot: CGSize(width: w * 0.34, height: w * 0.42), t: t, mirrored: true, patch: true)
+                            eye(eyeW: eyeH * shape.widthRatio, eyeH: eyeH, slot: CGSize(width: w * 0.34, height: w * 0.42), t: t, mirrored: false, patch: true)
+                            eye(eyeW: eyeH * shape.widthRatio, eyeH: eyeH, slot: CGSize(width: w * 0.34, height: w * 0.42), t: t, mirrored: true, patch: true)
                         }
                     }
                     if let burstStart, !reduceMotion {
@@ -83,16 +94,16 @@ public struct BlinkEyes: View {
                     .frame(width: slot.width * 0.94, height: slot.height * 0.95)
                     .rotationEffect(.degrees(Double(side) * 16))
             }
-            EyeShape(pose: shown)
-                .fill(mood.tint.color)
+            EyeShape(pose: shown, outline: shape)
+                .fill(tint)
                 // Soft-glow rim hugging the eye, so it reads against black even at notch size.
                 .overlay {
-                    EyeShape(pose: shown)
-                        .stroke(mood.tint.color.opacity(Tokens.Glow.alpha), lineWidth: max(eyeW * 0.18, 1.5))
+                    EyeShape(pose: shown, outline: shape)
+                        .stroke(tint.opacity(Tokens.Glow.alpha), lineWidth: max(eyeW * 0.18, 1.5))
                         .blur(radius: max(eyeW * 0.12, 1))
                 }
-                .animation(.easeInOut(duration: Tokens.Motion.moodTint.dur), value: mood.tint)
-                .shadow(color: mood.tint.color.opacity(Tokens.Glow.alpha), radius: Tokens.Glow.blur)
+                .animation(.easeInOut(duration: Tokens.Motion.moodTint.dur), value: tint)
+                .shadow(color: tint.opacity(Tokens.Glow.alpha), radius: Tokens.Glow.blur)
                 .frame(width: eyeW, height: eyeH)
                 .overlay(alignment: mirrored ? .topTrailing : .topLeading) {
                     if mood == .important { Circle().fill(.white).frame(width: eyeW * 0.28).offset(y: eyeH * 0.08) }
@@ -163,6 +174,7 @@ public struct BlinkEyes: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(Double.random(in: m.blinkIntervalMin...m.blinkIntervalMax)))
                 guard !Task.isCancelled else { return }
+                guard blinks else { continue } // turned off in Settings › Blink's Eyes
                 await blink()
                 if Double.random(in: 0..<1) < m.doubleBlinkChance { await blink() }
             }
@@ -189,6 +201,7 @@ public struct BlinkEyes: View {
 /// One eye: a pill that can widen, close, grow a ∩ (bite from below) and drop a sloped lid.
 struct EyeShape: Shape {
     var pose: EyePose
+    var outline: EyeStyle.Shape = .pill
 
     var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>> {
         get { .init(.init(pose.openness, pose.bite), .init(pose.lid, pose.lidTilt)) }
@@ -203,7 +216,11 @@ struct EyeShape: Shape {
     func path(in rect: CGRect) -> Path {
         let h = max(rect.height * pose.openness, 1)
         let eye = CGRect(x: rect.minX, y: rect.midY - h / 2, width: rect.width, height: h)
-        var path = Path(roundedRect: eye, cornerRadius: min(eye.width, h) / 2, style: .continuous)
+        // The pill closes to a rounded line; other outlines are squashed to the same height.
+        var path = outline == .pill || outline == .wide
+            ? Path(roundedRect: eye, cornerRadius: min(eye.width, h) / 2, style: .continuous)
+            : outline.outline(in: rect).applying(CGAffineTransform(translationX: 0, y: rect.midY)
+                .scaledBy(x: 1, y: max(pose.openness, 0.04)).translatedBy(x: 0, y: -rect.midY))
         if pose.bite > 0.001 {
             let bw = eye.width * 0.7, bh = eye.height
             let top = eye.maxY - eye.height * 0.6 * pose.bite

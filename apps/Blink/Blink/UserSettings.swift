@@ -1,0 +1,305 @@
+// © Pexilim
+#if os(macOS)
+import BlinkKit
+import SwiftUI
+
+/// Blink for Users' one settings window, opened from the gear in the notch (ADR-0007 §3).
+struct UserSettings: View {
+    enum Page: String, CaseIterable, Identifiable {
+        case general, notch, eyes, ai, shortcuts, permissions, about
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .general: "General"
+            case .notch: "Notch"
+            case .eyes: "Blink's Eyes"
+            case .ai: "AI"
+            case .shortcuts: "Shortcuts"
+            case .permissions: "Permissions"
+            case .about: "About"
+            }
+        }
+        var icon: String {
+            switch self {
+            case .general: "gearshape"
+            case .notch: "rectangle.topthird.inset.filled"
+            case .eyes: "eyes"
+            case .ai: "sparkles"
+            case .shortcuts: "command"
+            case .permissions: "lock.shield"
+            case .about: "info.circle"
+            }
+        }
+    }
+
+    @AppStorage("userSettings.page") private var page = Page.eyes
+
+    var body: some View {
+        NavigationSplitView {
+            List(Page.allCases, selection: Binding(get: { page }, set: { if let p = $0 { page = p } })) { p in
+                Label(p.title, systemImage: p.icon).tag(p)
+            }
+            .navigationSplitViewColumnWidth(190)
+        } detail: {
+            Group {
+                switch page {
+                case .general: GeneralPage()
+                case .notch: NotchPage()
+                case .eyes: EyesPage()
+                case .ai: AIPage()
+                case .shortcuts: ShortcutSettings()
+                case .permissions: PermissionsPage()
+                case .about: AboutPage()
+                }
+            }
+            .navigationTitle(page.title)
+        }
+        .frame(minWidth: 680, idealWidth: 760, minHeight: 460, idealHeight: 540)
+    }
+}
+
+private struct GeneralPage: View {
+    @AppStorage(AppModel.finishSoundKey) private var finishSound = true
+    @AppStorage(AppModel.notchSoundKey) private var notchSound = true
+    @AppStorage(MeetingRecorder.languageKey) private var language = Locale.current.identifier(.bcp47)
+    @State private var openAtLogin = LoginItem.isOn
+    @State private var loginProblem: String?
+
+    var body: some View {
+        Form {
+            Section("Startup") {
+                Toggle("Open Blink when you log in", isOn: Binding(get: { openAtLogin }, set: { on in
+                    loginProblem = LoginItem.set(on)
+                    openAtLogin = LoginItem.isOn
+                }))
+                if let loginProblem { Text(loginProblem).font(.caption).foregroundStyle(.orange) }
+            }
+            Section("Sound") {
+                Toggle("Play a soft sound when you finish something", isOn: $finishSound)
+                Toggle("Play a sound when Blink does something in the notch", isOn: $notchSound)
+            }
+            Section {
+                Picker("You speak", selection: $language) {
+                    ForEach(MeetingRecorder.languages, id: \.id) { Text($0.name).tag($0.id) }
+                    if !MeetingRecorder.languages.contains(where: { $0.id == language }) {
+                        Text(Locale.current.localizedString(forIdentifier: language) ?? language).tag(language)
+                    }
+                }
+            } header: { Text("Dictation") } footer: { Text("Press ⌃⌥D in any app to dictate there.") }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// Which tabs the open notch shows. Today always shows: it's where the notch opens.
+enum NotchTabsShown {
+    static let key = "notch.hiddenTabs"
+    static func hidden(_ raw: String) -> Set<NotchTab> { Set(raw.split(separator: ",").compactMap { NotchTab(rawValue: String($0)) }) }
+    static func raw(_ tabs: Set<NotchTab>) -> String { tabs.map(\.rawValue).sorted().joined(separator: ",") }
+}
+
+private struct NotchPage: View {
+    @AppStorage(RestStyle.key) private var restStyle = RestStyle.ears
+    @AppStorage(NotchTabsShown.key) private var hiddenTabs = ""
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("When nothing is happening", selection: $restStyle) {
+                    ForEach(RestStyle.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.radioGroup)
+            } header: { Text("At rest") } footer: { Text("Meetings and reminders still appear in the notch.") }
+            Section {
+                ForEach(NotchTab.allCases.filter { $0 != .today }) { tab in
+                    Toggle(tab.title, isOn: Binding(
+                        get: { !NotchTabsShown.hidden(hiddenTabs).contains(tab) },
+                        set: { on in
+                            var hidden = NotchTabsShown.hidden(hiddenTabs)
+                            if on { hidden.remove(tab) } else { hidden.insert(tab) }
+                            hiddenTabs = NotchTabsShown.raw(hidden)
+                        }))
+                }
+            } header: { Text("Tabs") } footer: { Text("Today is always there: the notch opens on it.") }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct EyesPage: View {
+    @AppStorage(EyeStyle.shapeKey) private var shape = EyeStyle.Shape.pill
+    @AppStorage(EyeStyle.colourKey) private var colour = EyeStyle.Colour.mood
+    @AppStorage(EyeStyle.sizeKey) private var size = EyeStyle.Size.medium
+    @AppStorage(EyeStyle.blinksKey) private var blinks = true
+    @State private var mood = Mood.idle
+    @State private var blinkNow = 0
+
+    var body: some View {
+        Form {
+            Section {
+                // The notch as it sits on the Mac: the eyes either side of the camera, which stays empty.
+                BlinkEyes(mood: mood, blinkTrigger: blinkNow, notchGap: 120)
+                    .frame(width: 260, height: 38)
+                    .background(.black, in: UnevenRoundedRectangle(bottomLeadingRadius: 14, bottomTrailingRadius: 14, style: .continuous))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
+                    .background(LinearGradient(colors: [.blue.opacity(0.5), .pink.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: .rect(cornerRadius: Tokens.Radius.tile, style: .continuous))
+                    .onTapGesture { blinkNow += 1 }
+                    .accessibilityAction(named: "Blink") { blinkNow += 1 }
+            } footer: { Text("Click the preview to make Blink blink.") }
+            Section("Look") {
+                LabeledContent("Shape") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(64), spacing: 8), count: 4), spacing: 8) {
+                        ForEach(EyeStyle.Shape.allCases) { s in
+                            Button { shape = s } label: {
+                                VStack(spacing: 3) {
+                                    BlinkEyes(mood: .idle, notchGap: 14, shape: s)
+                                        .frame(width: 64, height: 30)
+                                        .background(.black, in: .rect(cornerRadius: 8, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .strokeBorder(.tint, lineWidth: shape == s ? 2 : 0))
+                                    Text(s.title).font(.caption).foregroundStyle(shape == s ? .primary : .secondary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(s.title)
+                            .accessibilityAddTraits(shape == s ? .isSelected : [])
+                        }
+                    }
+                }
+                LabeledContent("Colour") {
+                    HStack(spacing: 10) {
+                        ForEach(EyeStyle.Colour.allCases) { c in
+                            Button { colour = c } label: {
+                                Circle()
+                                    .fill(c.color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(AngularGradient(colors: [.blue, .green, .yellow, .orange, .pink, .blue], center: .center)))
+                                    .frame(width: 22, height: 22)
+                                    .overlay(Circle().strokeBorder(.primary.opacity(colour == c ? 0.9 : 0.15), lineWidth: colour == c ? 2.5 : 1).padding(-4))
+                                    .padding(4)
+                            }
+                            .buttonStyle(.plain)
+                            .help(c.title)
+                            .accessibilityLabel(c.title)
+                            .accessibilityAddTraits(colour == c ? .isSelected : [])
+                        }
+                    }
+                }
+                Picker("Size", selection: $size) { ForEach(EyeStyle.Size.allCases) { Text($0.title).tag($0) } }
+                    .pickerStyle(.segmented)
+            }
+            Section {
+                Toggle("Blink now and then", isOn: $blinks)
+                Picker("Preview a mood", selection: $mood) { ForEach(Mood.allCases) { Text($0.word).tag($0) } }
+            } footer: { Text("Mood colour lets the eyes change colour with what Blink is doing.") }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// The user's own Groq key (ADR-0007 §4): kept in this Mac's Keychain, never on a server.
+enum GroqKey {
+    private static let keychain = Keychain(service: Bundle.main.bundleIdentifier ?? "blink")
+    private static let account = "groq.apiKey"
+
+    static var current: String? {
+        guard let data = try? keychain.data(for: account) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// Groq keys start with "gsk_"; anything else is a paste mistake.
+    static func isValid(_ key: String) -> Bool { key.hasPrefix("gsk_") && key.count > 20 && !key.contains(where: \.isWhitespace) }
+
+    static func save(_ key: String?) throws {
+        if let key { try keychain.set(Data(key.utf8), for: account) } else { try keychain.remove(account) }
+    }
+}
+
+private struct AIPage: View {
+    @State private var draft = ""
+    @State private var saved = GroqKey.current != nil
+    @State private var problem: String?
+
+    var body: some View {
+        Form {
+            Section {
+                if saved {
+                    LabeledContent("Groq key", value: "Saved on this Mac")
+                    Button("Remove Key", role: .destructive) {
+                        do { try GroqKey.save(nil); saved = false } catch { problem = "Couldn't remove the key. Try again." }
+                    }
+                } else {
+                    SecureField("Groq key", text: $draft, prompt: Text("gsk_…"))
+                    Button("Save Key") {
+                        let key = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard GroqKey.isValid(key) else { problem = "That doesn't look like a Groq key. It starts with gsk_."; return }
+                        do { try GroqKey.save(key); saved = true; draft = ""; problem = nil } catch { problem = "Couldn't save the key in the Keychain. Try again." }
+                    }
+                    .disabled(draft.isEmpty)
+                    Link("Get a free key at console.groq.com", destination: URL(string: "https://console.groq.com/keys")!)
+                }
+                if let problem { Text(problem).font(.caption).foregroundStyle(.orange) }
+            } header: { Text("Your Groq key") } footer: {
+                Text("Without a key, Blink answers and dictates with Apple's model on this Mac. With your free Groq key, answers and dictation get stronger. The key stays in this Mac's Keychain.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct PermissionsPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section {
+                switch model.calendarAccess {
+                case .granted:
+                    LabeledContent("Calendar and Reminders", value: "Allowed")
+                case .notAsked:
+                    LabeledContent("Calendar and Reminders") {
+                        Button("Allow") { Task { await model.connectCalendar() } }
+                    }
+                case .denied:
+                    LabeledContent("Calendar and Reminders") {
+                        Button("Open System Settings") { open("Privacy_Calendars") }
+                    }
+                }
+                LabeledContent("Microphone, for dictation") {
+                    Button("Open System Settings") { open("Privacy_Microphone") }
+                }
+            } footer: {
+                Text("Your calendar and reminders stay with Apple. Blink reads them on this Mac and sends nothing to Pexilim.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func open(_ pane: String) {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(url) }
+    }
+}
+
+private struct AboutPage: View {
+    private var version: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return "\(v) (\(b))"
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Version", value: version)
+                LabeledContent("Plan", value: "Early access")
+            } footer: {
+                Text("Your notes, tasks and habits are saved on this Mac. Nothing goes to a Pexilim server.")
+            }
+            Section {
+                Link("blinkk.app", destination: URL(string: "https://blinkk.app")!)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+#endif

@@ -4,7 +4,16 @@ import SwiftUI
 
 @main
 struct BlinkApp: App {
-    @State private var model = AppModel()
+    @State private var model: AppModel
+    #if os(macOS) && NOTCH_EDITION
+    init() {
+        let model = AppModel()
+        _model = State(initialValue: model)
+        AppDelegate.notchModel = model // no window starts it: the app delegate does, at launch
+    }
+    #else
+    init() { _model = State(initialValue: AppModel()) }
+    #endif
     @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
@@ -12,6 +21,7 @@ struct BlinkApp: App {
     #endif
 
     var body: some Scene {
+        #if !NOTCH_EDITION
         WindowGroup(id: "main") {
             RootView()
                 .environment(model)
@@ -50,10 +60,15 @@ struct BlinkApp: App {
             .defaultPosition(.center)
             .handlesExternalEvents(matching: [])
         #endif
+        #endif // !NOTCH_EDITION
 
         #if os(macOS)
         Settings {
+            #if NOTCH_EDITION
+            UserSettings().environment(model).environment(appDelegate.clipboard)
+            #else
             SettingsRoot().environment(model).environment(appDelegate.clipboard)
+            #endif
         }
         #endif
 
@@ -74,8 +89,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notch: NotchController?
     private weak var app: AppModel?
     let clipboard = ClipboardStore()
+    /// The notch edition's model, handed over by BlinkApp.init.
+    static var notchModel: AppModel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let model = Self.notchModel {
+            startNotch(model)
+            model.settingsOpener = { [weak self] in self?.showSettings() }
+            Task {
+                await model.load()
+                #if DEBUG
+                // Looking at the open notch without a click: `open … --args -BlinkOpenNotch -notch.tab tasks`.
+                if ProcessInfo.processInfo.arguments.contains("-BlinkOpenNotch") { showNotch() }
+                if ProcessInfo.processInfo.arguments.contains("-BlinkOpenSettings") { showSettings() }
+                #endif
+            }
+        }
         #if DEBUG
         VoiceActions.selfTestIfAsked()
         #endif
@@ -146,6 +175,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return text.isEmpty ? nil : text
     }
 
+    private var settingsWindow: NSWindow?
+
+    /// The notch edition's one settings window (ADR-0007 §3), opened from the gear in the notch.
+    func showSettings() {
+        guard let app else { return }
+        if settingsWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: UserSettings().environment(app).environment(clipboard)))
+            window.title = "Blink Settings"
+            window.styleMask.insert(.fullSizeContentView) // the sidebar's glass runs up under the title bar
+            window.titlebarAppearsTransparent = true
+            window.isReleasedWhenClosed = false
+            settingsWindow = window
+        }
+        NSApp.activate()
+        settingsWindow?.center()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        // A menu-bar-only app isn't always made active by activate(): bring the window up over the app in front anyway.
+        settingsWindow?.orderFrontRegardless()
+    }
+
     func showNotch() { notch?.open() }
     func askBlink() { notch?.toggleChat() }
     func showClipboard() { notch?.toggleClipboard() }
@@ -204,11 +253,13 @@ struct MenuBarContent: View {
         }
         if model.timer != nil { Button("Stop Timer") { model.stopTimer() } }
         Divider()
-        Button("Sync Now") { Task { await model.refresh() } }
-            .disabled(model.status == .checking)
+        if !AppModel.isNotchEdition { // no server to sync with, no main window
+            Button("Sync Now") { Task { await model.refresh() } }
+                .disabled(model.status == .checking)
+        }
         Button("Show in Notch", action: showNotch)
-        Button("Open Blink") {
-            model.showWindow()
+        if !AppModel.isNotchEdition {
+            Button("Open Blink") { model.showWindow() }
         }
         Button("Settings…") { model.openSettings() }
             .keyboardShortcut(",")

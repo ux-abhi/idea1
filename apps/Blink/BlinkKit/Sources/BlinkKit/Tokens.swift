@@ -22,6 +22,8 @@ public enum Tokens {
         public static let open = Spring(response: 0.45, damping: 0.78)
         public static let close = Spring(response: 0.38, damping: 0.9)
         public static let content = Spring(response: 0.3, damping: 0.9)
+        public static let morph = Spring(response: 0.42, damping: 0.85)
+        public static let press = Spring(response: 0.2, damping: 0.7)
 
         public static let hoverIntentIn = 0.15
         public static let hoverGraceOut = 0.35

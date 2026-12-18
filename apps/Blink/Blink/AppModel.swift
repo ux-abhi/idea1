@@ -202,6 +202,7 @@ final class AppModel {
     /// Opens Settings at a tab ("general", "usage", "connections"…), bringing Blink forward.
     func openSettings(_ tab: String? = nil) {
         if let tab { UserDefaults.standard.set(tab, forKey: "settings.tab") }
+        if Self.isNotchEdition { settingsOpener?(); return } // its own window, opened by the app delegate
         #if os(macOS)
         showWindow()
         // The sheet lives on the main window, which shows only when unlocked and set up; otherwise the Settings window.
@@ -236,7 +237,10 @@ final class AppModel {
     private(set) var activity: [BlinkAction] = []
 
     /// Notes and tasks. Edits apply here at once; `unsaved` holds ids whose latest edit hasn't reached the server.
-    private(set) var items: [BlinkItem] = []
+    private(set) var items: [BlinkItem] = [] {
+        // The notch edition has no server: every change is written to this Mac at once.
+        didSet { if Self.isNotchEdition, items != oldValue { saveLocalItems() } }
+    }
     private var unsaved: Set<String> = []
     private var onServer: Set<String> = []
     private(set) var saveProblem: String?
@@ -309,7 +313,7 @@ final class AppModel {
 
     /// Locked at launch only once setup is done: a brand-new install has nothing to protect, and Touch ID before the
     /// welcome screen would be a strange first sight.
-    private(set) var locked = UserDefaults.standard.bool(forKey: "onboarding.done")
+    private(set) var locked = !AppModel.isNotchEdition && UserDefaults.standard.bool(forKey: "onboarding.done")
     private var awaySince: Date?
     /// The unlock prompt opens by itself once per lock; the prompt itself makes the scene inactive and active again.
     private var promptPending = true
@@ -318,8 +322,24 @@ final class AppModel {
 
     // MARK: Server and account
 
+    /// Blink for Users (ADR-0007): the notch is the app, nothing goes to a server.
+    static var isNotchEdition: Bool {
+        #if NOTCH_EDITION
+        true
+        #else
+        false
+        #endif
+    }
+
     func load() async {
         guard screen == .loading else { return }
+        if Self.isNotchEdition {
+            items = LocalItems.load()
+            screen = .home
+            if calendarAccess == .granted { await startCalendar() }
+            watchTimer()
+            return
+        }
         #if DEBUG
         // Testing the first run: open Blink with `--args -BlinkRestartSetup`.
         if ProcessInfo.processInfo.arguments.contains("-BlinkRestartSetup") {
@@ -786,6 +806,7 @@ final class AppModel {
     }
 
     func save(_ id: String) async {
+        if Self.isNotchEdition { unsaved.remove(id); return } // already on disk (items didSet)
         guard let server, let item = items.first(where: { $0.id == id }) else { return }
         do {
             if onServer.contains(id) {
@@ -970,7 +991,9 @@ final class AppModel {
         await delete(item)
         guard !items.contains(where: { $0.id == item.id }) else { return } // the delete failed; nothing to undo
         offerUndo("Deleted: \(item.title.isEmpty ? (item.type == .note ? "note" : "task") : item.title)") { [weak self] in
-            guard let self, let server else { return }
+            guard let self else { return }
+            if Self.isNotchEdition { items.insert(item, at: 0); return }
+            guard let server else { return }
             do {
                 try await server.restore(item)
                 items.insert(item, at: 0)
@@ -982,6 +1005,7 @@ final class AppModel {
     }
 
     func delete(_ item: BlinkItem) async {
+        if Self.isNotchEdition { items.removeAll { $0.id == item.id }; unsaved.remove(item.id); return }
         guard let server, let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items.remove(at: index)
         guard onServer.contains(item.id) else { unsaved.remove(item.id); return }
@@ -1144,10 +1168,17 @@ final class AppModel {
     /// Done / Not today / Skip for today, or nil to clear (answering again undoes it).
     /// Answers for today, or for an earlier day (`on`) the owner forgot to tick.
     func answer(_ habit: Habit, _ answer: HabitAnswer?, on date: Date? = nil) async {
-        guard let server else { return }
         let day = HabitDay.key(date ?? habitToday)
         let before = habitAnswers[habit.id]?[day]
         let wasMilestone = progress(habit).isMilestone
+        if Self.isNotchEdition {
+            // shortcut: kept in memory only until habits are saved on the Mac (notch edition step 4).
+            habitAnswers[habit.id, default: [:]][day] = answer
+            if answer == .done { playFinishSound() }
+            if answer == .done && !wasMilestone && progress(habit).isMilestone { celebrations += 1 }
+            return
+        }
+        guard let server else { return }
         habitAnswers[habit.id, default: [:]][day] = answer
         if answer == .done { playFinishSound() }
         do {
@@ -3945,6 +3976,15 @@ final class AppModel {
         for id in unsaved { await save(id) }
     }
     var hasUnsaved: Bool { !unsaved.isEmpty }
+
+    private func saveLocalItems() {
+        do {
+            try LocalItems.save(items)
+            if saveProblem == LocalItems.problem { saveProblem = nil }
+        } catch {
+            saveProblem = LocalItems.problem // shown in the notch; the next change tries again
+        }
+    }
 
     func unlockIfPending() async {
         guard locked, promptPending else { return }

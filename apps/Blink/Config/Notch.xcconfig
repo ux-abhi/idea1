@@ -1,0 +1,10 @@
+// Blink for Users (ADR-0007): the notch-only edition, no server. Same code as Blink; the owner's app is unchanged.
+#include "Base.xcconfig"
+
+PRODUCT_NAME = Blink for Users
+PRODUCT_MODULE_NAME = Blink
+PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_PREFIX).blink.notch
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) NOTCH_EDITION
+// Lives in the notch and the menu bar: no Dock icon, no main window.
+INFOPLIST_KEY_LSUIElement = YES
+APP_DISPLAY_NAME = Blink for Users

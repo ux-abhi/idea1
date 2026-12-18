@@ -74,6 +74,49 @@ final class ClipboardStore {
         save()
     }
 
+    /// Something dragged onto the notch: kept like a copy, without touching what's on the clipboard.
+    func keep(_ providers: [NSItemProvider]) -> Bool {
+        var taken = false
+        for provider in providers {
+            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                taken = true
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url else { return }
+                    Task { @MainActor [weak self] in self?.keep(file: url) }
+                }
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+                taken = true
+                provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
+                    guard let data else { return }
+                    Task { @MainActor [weak self] in self?.record(name: "Image") { NSImage(data: data) } }
+                }
+            } else if provider.canLoadObject(ofClass: String.self) {
+                taken = true
+                _ = provider.loadObject(ofClass: String.self) { text, _ in
+                    guard let text, !text.isEmpty else { return }
+                    Task { @MainActor [weak self] in
+                        self?.history.add(.text(text))
+                        self?.save()
+                    }
+                }
+            }
+        }
+        return taken
+    }
+
+    private func keep(file url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        if UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
+            // Read now, while the drop's access to the file lasts; decode off the main thread.
+            guard let data = try? Data(contentsOf: url) else { return }
+            record(name: url.deletingPathExtension().lastPathComponent) { NSImage(data: data) }
+        } else {
+            history.add(ClipItem(kind: .file, text: url.lastPathComponent, files: [url.path]))
+            save()
+        }
+    }
+
     /// Decoding and PNG encoding a big photo takes long, so it runs off the main thread; the item lands when it's ready.
     private func record(name: String, load: @escaping @Sendable () -> NSImage?) {
         Task.detached { [weak self] in

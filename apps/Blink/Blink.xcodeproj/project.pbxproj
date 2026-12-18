@@ -7,10 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B1A000000000000000000001 /* BlinkKit in Frameworks */ = {isa = PBXBuildFile; productRef = B1A000000000000000000020 /* BlinkKit */; };
 		B1A000000000000000000041 /* migrations in Resources */ = {isa = PBXBuildFile; fileRef = B1A000000000000000000040 /* migrations */; };
 		B1A000000000000000000044 /* functions in Resources */ = {isa = PBXBuildFile; fileRef = B1A000000000000000000042 /* functions */; };
 		B1A000000000000000000045 /* setup in Resources */ = {isa = PBXBuildFile; fileRef = B1A000000000000000000043 /* setup */; };
-		B1A000000000000000000001 /* BlinkKit in Frameworks */ = {isa = PBXBuildFile; productRef = B1A000000000000000000020 /* BlinkKit */; };
 		B1A000000000000000000062 /* BlinkVoice in Frameworks */ = {isa = PBXBuildFile; productRef = B1A000000000000000000060 /* BlinkVoice */; };
 /* End PBXBuildFile section */
 
@@ -32,6 +32,7 @@
 		B1A000000000000000000040 /* migrations */ = {isa = PBXFileReference; lastKnownFileType = folder; name = migrations; path = ../../backend/supabase/migrations; sourceTree = "<group>"; };
 		B1A000000000000000000042 /* functions */ = {isa = PBXFileReference; lastKnownFileType = folder; name = functions; path = ../../backend/supabase/functions; sourceTree = "<group>"; };
 		B1A000000000000000000043 /* setup */ = {isa = PBXFileReference; lastKnownFileType = folder; name = setup; path = ../../backend/supabase/setup; sourceTree = "<group>"; };
+		B1A0000000000000000000A0 /* Notch.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Notch.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -85,6 +86,7 @@
 			isa = PBXGroup;
 			children = (
 				B1A000000000000000000003 /* Base.xcconfig */,
+				B1A0000000000000000000A0 /* Notch.xcconfig */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -311,6 +313,74 @@
 			};
 			name = Release;
 		};
+		B1A0000000000000000000A1 /* Notch Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = "Notch Debug";
+		};
+		B1A0000000000000000000A2 /* Notch Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = "Notch Release";
+		};
+		B1A0000000000000000000A3 /* Notch Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B1A0000000000000000000A0 /* Notch.xcconfig */;
+			buildSettings = {
+			};
+			name = "Notch Debug";
+		};
+		B1A0000000000000000000A4 /* Notch Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B1A0000000000000000000A0 /* Notch.xcconfig */;
+			buildSettings = {
+			};
+			name = "Notch Release";
+		};
+		B1A0000000000000000000A5 /* Notch Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B1A000000000000000000003 /* Base.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).blink.tests";
+				PRODUCT_NAME = BlinkTests;
+				"TEST_HOST[sdk=iphone*]" = "$(BUILT_PRODUCTS_DIR)/Blink.app/Blink";
+				"TEST_HOST[sdk=macosx*]" = "$(BUILT_PRODUCTS_DIR)/Blink.app/Contents/MacOS/Blink";
+			};
+			name = "Notch Debug";
+		};
+		B1A0000000000000000000A6 /* Notch Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B1A000000000000000000003 /* Base.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).blink.tests";
+				PRODUCT_NAME = BlinkTests;
+				"TEST_HOST[sdk=iphone*]" = "$(BUILT_PRODUCTS_DIR)/Blink.app/Blink";
+				"TEST_HOST[sdk=macosx*]" = "$(BUILT_PRODUCTS_DIR)/Blink.app/Contents/MacOS/Blink";
+			};
+			name = "Notch Release";
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -319,6 +389,8 @@
 			buildConfigurations = (
 				B1A000000000000000000012 /* Debug */,
 				B1A000000000000000000013 /* Release */,
+				B1A0000000000000000000A3 /* Notch Debug */,
+				B1A0000000000000000000A4 /* Notch Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -328,6 +400,8 @@
 			buildConfigurations = (
 				B1A000000000000000000010 /* Debug */,
 				B1A000000000000000000011 /* Release */,
+				B1A0000000000000000000A1 /* Notch Debug */,
+				B1A0000000000000000000A2 /* Notch Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -337,6 +411,8 @@
 			buildConfigurations = (
 				B1A000000000000000000038 /* Debug */,
 				B1A000000000000000000039 /* Release */,
+				B1A0000000000000000000A5 /* Notch Debug */,
+				B1A0000000000000000000A6 /* Notch Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -4,6 +4,7 @@ import AppKit
 import Carbon.HIToolbox
 import BlinkKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The notch's three levels (ARCHITECTURE §5) and what they show.
 @Observable
@@ -26,15 +27,16 @@ final class NotchModel {
     var notchSize = CGSize(width: 200, height: 32)
     /// The glance content's measured height; the open shape fits it.
     var glanceHeight: CGFloat = 60
-    static let openWidth: CGFloat = 420
-    static let chatWidth: CGFloat = 500
+    // The notch edition opens wider and taller for its tabs (ADR-0007 §2).
+    static let openWidth: CGFloat = AppModel.isNotchEdition ? 560 : 420
+    static let chatWidth: CGFloat = AppModel.isNotchEdition ? 560 : 500
     /// The chat's input splits off below the notch as its own bubble.
     /// Wider than the goo's merge distance, so at rest the bubble sits cleanly apart from the notch.
     static let inputGap: CGFloat = 22
     static let inputHeight: CGFloat = 46
     var inputOut: Bool { level == .open && chatting }
     /// The tallest the open shape can get; the panel is sized for it.
-    static let maxGlanceHeight: CGFloat = 210
+    static let maxGlanceHeight: CGFloat = AppModel.isNotchEdition ? 340 : 210
     /// The morning brief is showing.
     var briefing = false
     /// The open notch shows the chat (⌃⌥Space) instead of the glance.
@@ -53,6 +55,8 @@ final class NotchModel {
     var input = ""
     /// A one-line announcement for the peek (e.g. important mail), instead of the day's status line.
     var peekNote: String?
+    /// The peek while something is dragged over the notch (notch edition).
+    static let dropPrompt = "Drop to keep in Pocket"
     /// Lines a peek note needs at the wide peek (about 55 characters each), up to 3.
     // shortcut: counts characters instead of measuring the text; measure it if notes in other scripts wrap badly.
     var peekLines: Int { min(3, max(1, Int((Double(peekNote?.count ?? 0) / 55).rounded(.up)))) }
@@ -135,6 +139,8 @@ final class NotchController {
         monitors = [
             NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: moved),
             NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { moved($0); return $0 },
+            // A drag sends no mouse-moved: the notch must still notice it to take a drop (notch edition only).
+            NSEvent.addGlobalMonitorForEvents(matching: AppModel.isNotchEdition ? .leftMouseDragged : []) { moved($0) },
             NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
                 // Not while Touch ID or the server works on a meeting: its sheet's buttons count as "outside".
                 if self?.model.level == .open, self?.app.creatingMeet == false { self?.close() }
@@ -531,6 +537,39 @@ final class NotchController {
     }
 
     /// Opens a level by itself: never key, so typing stays in the user's app.
+    // MARK: Drop into Pocket (notch edition)
+
+
+    private func dropHover(_ inside: Bool) {
+        if inside {
+            model.peekNote = NotchModel.dropPrompt
+            if model.level == .rest { set(.peek) }
+        } else {
+            // Not now: a drop reports "left" first, and shrinking the shape under it loses the drop.
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(0.3))
+                guard let self, self.model.peekNote == NotchModel.dropPrompt else { return }
+                self.model.peekNote = nil
+                if self.model.level == .peek { self.set(.rest) }
+            }
+        }
+    }
+
+    private func dropped(_ providers: [NSItemProvider]) -> Bool {
+        guard clipboard.keep(providers) else { return false }
+        let text = "Kept in Pocket"
+        model.mood = .done
+        model.peekNote = text
+        show(.peek, closingAfter: 2)
+        AccessibilityNotification.Announcement(text).post()
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            if self?.model.peekNote == text { self?.model.peekNote = nil }
+            self?.evaluateCue()
+        }
+        return true
+    }
+
     private func show(_ level: NotchModel.Level, closingAfter seconds: Double?) {
         set(level)
         autoPeeking = level == .peek
@@ -592,7 +631,9 @@ final class NotchController {
                                                                       open: { [weak self] in self?.openChat() },
                                                                       plan: { [weak self] in self?.planTomorrow() },
                                                                       planDay: { [weak self] in self?.planToday() },
-                                                                      close: { [weak self] in self?.close() }))
+                                                                      close: { [weak self] in self?.close() },
+                                                                      dropHover: { [weak self] in self?.dropHover($0) },
+                                                                      dropped: { [weak self] in self?.dropped($0) ?? false }))
         return panel
     }
 
@@ -824,6 +865,8 @@ struct NotchView: View {
     let plan: () -> Void
     let planDay: () -> Void
     let close: () -> Void
+    let dropHover: (Bool) -> Void
+    let dropped: ([NSItemProvider]) -> Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(RestStyle.key) private var restStyle = RestStyle.ears
 
@@ -838,15 +881,34 @@ struct NotchView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(width: model.size(for: .open).width)
                         .hidden()
-                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { model.glanceHeight = $0 }
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
+                            // Open: the shape follows its content on the morph spring (a tab switch, a new row).
+                            if model.level == .open && !reduceMotion {
+                                withAnimation(Tokens.Motion.morph.animation) { model.glanceHeight = height }
+                            } else {
+                                model.glanceHeight = height
+                            }
+                        }
                 }
         }
+    }
+
+    /// The notch edition opens on its tabs (with the typing bar below) unless something else asked for the space:
+    /// the clipboard or search shortcut, a Meet booking, or a chat that's under way.
+    private var showsTabs: Bool {
+        guard !model.clipboarding, !model.searching else { return false }
+        return !model.chatting || ((app.chat.isEmpty || model.dayFirst) && model.input.isEmpty && !app.thinking)
     }
 
     @ViewBuilder
     private func glance(statusLine: String, now: Date) -> some View {
         if model.meeting, let draft = app.meetDraft {
             MeetPanel(app: app, done: close, shown: draft)
+        } else if AppModel.isNotchEdition && showsTabs {
+            NotchTabsView(app: app, clipboard: clipboard, done: close) {
+                GlanceView(app: app, statusLine: statusLine, agenda: app.agenda, tasks: app.dueTasks, access: app.calendarAccess, now: now,
+                           briefing: model.briefing, done: close, card: nil, planDay: planDay)
+            }
         } else if model.showsCard(app) {
             GlanceView(app: app, statusLine: statusLine, agenda: app.agenda, tasks: app.dueTasks, access: app.calendarAccess, now: now,
                        briefing: model.briefing, done: close,
@@ -948,7 +1010,12 @@ struct NotchView: View {
         }
         .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous))
         .contentShape(UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous))
-        .onTapGesture(perform: open)
+        // Open, the click belongs to what's inside (fields, buttons): a tap on the whole shape would swallow it.
+        .gesture(TapGesture().onEnded(open), including: model.level == .open ? .subviews : .all)
+        // Images, files and text dragged onto the notch land in Pocket. No types (nothing taken) outside the notch edition.
+        .onDrop(of: AppModel.isNotchEdition ? [.fileURL, .image, .plainText] : [],
+                isTargeted: Binding(get: { model.peekNote == NotchModel.dropPrompt }, set: dropHover),
+                perform: dropped)
         .contextMenu {
             if app.noteTaker.isRunning {
                 Button(app.noteTaker.isPaused ? "Resume Notes" : "Pause Notes") { app.noteTaker.setPaused(!app.noteTaker.isPaused) }
@@ -962,8 +1029,8 @@ struct NotchView: View {
             }
             if app.timer != nil { Button("Stop Timer") { app.stopTimer() } }
             Divider()
-            Button("Open Blink") {
-                app.showWindow()
+            if !AppModel.isNotchEdition { // the notch edition has no main window
+                Button("Open Blink") { app.showWindow() }
             }
             Button("Settings…") { app.openSettings() }
             Button("Quit Blink") { NSApp.terminate(nil) }
@@ -1834,6 +1901,8 @@ struct ClipboardPanel: View {
                     // ↑ ↓ move through the list, Return copies the highlighted one.
                     .onKeyPress(.downArrow) { selected = min(current + 1, items.count - 1); return .handled }
                     .onKeyPress(.upArrow) { selected = max(current - 1, 0); return .handled }
+                    .onKeyPress(.rightArrow) { guard Self.tiles else { return .ignored }; selected = min(current + 1, items.count - 1); return .handled }
+                    .onKeyPress(.leftArrow) { guard Self.tiles else { return .ignored }; selected = max(current - 1, 0); return .handled }
                     .onChange(of: query) { selected = 0 }
                 if paused { Text("Paused").font(.caption).foregroundStyle(.orange) }
             }
@@ -1844,6 +1913,21 @@ struct ClipboardPanel: View {
                 Text(store.history.items.isEmpty ? "Things you copy appear here. Passwords from password managers are never kept."
                                                  : "Nothing matches.")
                     .foregroundStyle(.white.opacity(0.55))
+            } else if Self.tiles {
+                // Pocket: a row of tiles, newest first, no times.
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 8) {
+                            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                                tile(item, selected: index == current).id(item.id)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    .scrollIndicators(.never)
+                    .frame(height: 98)
+                    .onChange(of: current) { if items.indices.contains(current) { withAnimation(.snappy) { proxy.scrollTo(items[current].id) } } }
+                }
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -1860,7 +1944,7 @@ struct ClipboardPanel: View {
                 }
             }
             HStack {
-                Text("↑↓ and Return, click, or drag into any app").font(.caption).foregroundStyle(.white.opacity(0.4))
+                Text(Self.tiles ? "←→ and Return, click, or drag into any app" : "↑↓ and Return, click, or drag into any app").font(.caption).foregroundStyle(.white.opacity(0.4))
                 Spacer()
                 Button(paused ? "Resume" : "Pause") { paused.toggle() }.buttonStyle(.plain).font(.caption)
                 Button(confirmingClear ? "Clear All?" : "Clear History") {
@@ -1878,6 +1962,50 @@ struct ClipboardPanel: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 20)
         .onAppear { focused = true }
+    }
+
+    /// The notch edition shows Pocket as tiles in a row; the owner's Blink keeps the list.
+    private static var tiles: Bool { AppModel.isNotchEdition }
+
+    private func tile(_ item: ClipItem, selected: Bool) -> some View {
+        VStack(spacing: 5) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.08))
+                if item.kind == .image, let data = item.image, let image = NSImage(data: data) {
+                    Image(nsImage: image).resizable().scaledToFill()
+                        .frame(width: 84, height: 72).clipShape(.rect(cornerRadius: 12, style: .continuous))
+                } else if item.kind == .file, let path = item.files?.first {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().scaledToFit().frame(width: 44, height: 44)
+                } else {
+                    Text(item.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                        .font(.caption2).foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(4).multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(8)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: item.kind == .link ? "link" : "text.alignleft")
+                                .font(.caption2).foregroundStyle(.white.opacity(0.4)).padding(6)
+                        }
+                }
+            }
+            .frame(width: 84, height: 72)
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(.white.opacity(selected ? 0.7 : 0), lineWidth: 2)
+            }
+            Text(item.kind == .link ? "Link" : item.kind == .text ? "Text" : item.text)
+                .font(.caption2).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                .frame(width: 84)
+        }
+        .contentShape(.rect)
+        .onTapGesture { pick(item) }
+        .onDrag { store.dragItem(item) }
+        .contextMenu { Button("Remove", role: .destructive) { store.remove(item) } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel(item.kind == .image ? "Image, \(item.text)" : item.text)
+        .accessibilityHint("Copies it back to the clipboard. You can also drag it into any app.")
+        .accessibilityAction { pick(item) }
     }
 
     private func row(_ item: ClipItem) -> some View {
