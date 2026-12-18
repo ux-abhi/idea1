@@ -97,15 +97,15 @@ export function ownerEmail(to, answers) {
   };
 }
 
-/** "Confirm your spot", sent right after someone joins. */
+/** "Confirm your email", sent right after someone signs up. */
 export function confirmEmail(confirmUrl, unsubscribeUrl) {
   return {
-    subject: "Confirm your spot on the Blink waitlist",
+    subject: "Confirm your email for Blink",
     ...layout({
-      preheader: "One tap and you're on the list.",
+      preheader: "One tap to claim your early-access spot.",
       title: "You're almost in.",
-      line: "Tap below to confirm it's you. We'll write once Blink is ready for your Mac.",
-      button: { label: "Confirm my spot", url: confirmUrl },
+      line: "Tap below to confirm it's you. If you asked for early access and a spot is free, it's yours.",
+      button: { label: "Confirm my email", url: confirmUrl },
       pills: [["#0a84ff", "Ask from your notch"], ["#ff453a", "Mail that sorts itself"], ["#63e6e2", "A clipboard that remembers"]],
       unsubscribe: unsubscribeUrl,
     }),

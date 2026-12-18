@@ -69,9 +69,10 @@ export default function PrivacyPage() {
         <h2 id="waitlist">Waitlist</h2>
         <p>Blink isn't public yet. If you join the waitlist on this website:</p>
         <ul>
-          <li><strong>What we keep:</strong> your email address, when you joined, that you agreed to be emailed, and when you confirmed.</li>
+          <li><strong>What we keep:</strong> your email address, when you joined, that you agreed to be emailed, when you confirmed, and, if you asked for early access, that you agreed to share feedback and whether you got one of the first 100 spots.</li>
+          <li><strong>Early access:</strong> the first 100 people who ask for it, agree to share feedback and confirm their email get a spot, and we email them the download link. We may ask them, by email, for feedback or a short review; saying no is fine and changes nothing.</li>
           <li><strong>Confirming:</strong> we send one email asking you to confirm. Until you click its button, you're not on the list, and an unconfirmed address is deleted after 30 days.</li>
-          <li><strong>Why:</strong> to email you when Blink is ready to download and about its launch. Nothing else.</li>
+          <li><strong>Why:</strong> to send your download link or tell you when we let more people in, and about Blink's launch. Nothing else.</li>
           <li><strong>Where:</strong> on Pexilim's own Supabase server in Frankfurt, Germany. This website runs on <strong>Cloudflare</strong>, which passes the form to that server, and our emails are delivered by <strong>Resend</strong>, which sees your address and the email to send it. Both act on our behalf only.</li>
           <li><strong>How long:</strong> until launch plus 12 months, or until you ask us to remove it, whichever comes first.</li>
           <li><strong>Leaving:</strong> use the "Leave the waitlist" link in any email we send (one click on our site deletes your address), or write to <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>, and we delete your address.</li>

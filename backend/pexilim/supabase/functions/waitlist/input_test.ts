@@ -48,3 +48,11 @@ Deno.test("survey answers keep only known choices, need a confirm code, and cap 
   if (parseAnswer({ action: "answer", token: "nope", answers: {} }) !== null) throw new Error("bad token accepted");
   if (parseAnswer({ action: "confirm", token }) !== null) throw new Error("other action");
 });
+
+Deno.test("early access needs the feedback promise too", () => {
+  const early = parseSignup({ email: "a@b.co", consent: true, early: true, feedback: true });
+  if (typeof early === "string" || !early.wants_early) throw new Error("early");
+  if (typeof parseSignup({ email: "a@b.co", consent: true, early: true }) !== "string") throw new Error("early without feedback");
+  const plain = parseSignup({ email: "a@b.co", consent: true, feedback: true });
+  if (typeof plain === "string" || plain.wants_early) throw new Error("waitlist");
+});

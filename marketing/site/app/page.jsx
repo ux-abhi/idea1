@@ -6,11 +6,11 @@ import PageScripts from "@/components/PageScripts";
 
 export const metadata = {
   title: "Blink: your day, one glance up",
-  description: "Blink is a free personal assistant for Mac that lives in your MacBook's notch. Mail, clipboard, search, your day, habits, money and content, on your own server with your own keys. Join the waitlist.",
+  description: "Blink is a free personal assistant for Mac that lives in your MacBook's notch. Mail, clipboard, search, your day, habits, money and content, on your own server with your own keys. Get early access.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "Blink: your day, one glance up",
-    description: "A free personal assistant that lives in your MacBook's notch. By Pexilim. Join the waitlist.",
+    description: "A free personal assistant that lives in your MacBook's notch. By Pexilim. Get early access.",
     images: ["/assets/blink-film-poster.jpg"],
   },
 };
@@ -426,7 +426,7 @@ export default function Home() {
           <div className="wrap faq-grid">
             <div className="head"><h2 id="faq-title">Questions.</h2><p className="sub">Something missing? Write to <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>.</p></div>
             <div className="faq">
-              <details><summary>When can I get it?</summary><p>Blink isn't public yet. <a href="#waitlist">Join the waitlist</a> and we'll email you when it's ready to download.</p></details>
+              <details><summary>When can I get it?</summary><p>Blink is opening to the first 100 people. <a href="#waitlist">Get early access</a>, and once those spots are taken, join the waitlist and we'll email you when we let more people in.</p></details>
               <details><summary>Is it free?</summary><p>Yes. Blink is free to download and use. You only pay for services you choose to add, like a Claude key.</p></details>
               <details><summary>Do I need to code?</summary><p>No. Setup is a few clicks: sign in with Supabase and Blink creates and sets up your server for you. If you already run a Supabase server, you can paste its address instead.</p></details>
               <details><summary>What does it cost to run?</summary><p><strong>Nothing, if you want.</strong> Free models on Groq handle everyday work, and Supabase's free tier holds your data. Claude is optional, with your own Anthropic key; paid models stop for the day when they reach your daily limit ($5 unless you change it). If you outgrow Supabase's free tier, their paid plan is billed to you by Supabase.</p></details>
@@ -442,8 +442,10 @@ export default function Home() {
         <section id="waitlist" className="band dark end" aria-labelledby="waitlist-title">
           <div className="wrap">
             <div className="end-eyes eyes-look" aria-hidden="true"><img src="/assets/eyes-idle.png" alt="" width="320" height="160" /></div>
-            <h2 id="waitlist-title">Be first to meet Blink.</h2>
-            <p className="sub">Blink isn't out yet. Leave your email and we'll write when it's ready to download. Free for Mac.</p>
+            <h2 id="waitlist-title">Get early access.</h2>
+            {/* waitlist.js swaps these when the 100 spots are gone (or keeps the early copy if the count can't load). */}
+            <p className="sub" id="wl-sub" data-full="All 100 early spots are taken. Join the waitlist and we'll write as soon as we let more people in.">Blink opens to the first 100 people. Try it free on your Mac and tell us what you think.</p>
+            <p className="wl-spots" id="wl-spots" aria-live="polite"></p>
 
             <form className="waitlist" id="waitlist-form" noValidate>
               <div className="wl-row">
@@ -456,10 +458,14 @@ export default function Home() {
               </div>
               <div className="wl-consent">
                 <input id="wl-consent" name="consent" type="checkbox" required aria-describedby="wl-status" />
-                <label htmlFor="wl-consent">Email me when Blink is ready. I can unsubscribe anytime.</label>
+                <label htmlFor="wl-consent">Email me about Blink: my download link or my spot on the waitlist. I can unsubscribe anytime.</label>
               </div>
-              <p className="wl-fine">We keep your email, when you joined and that you agreed. Nothing else. <a href="/privacy#waitlist">How we handle it</a>.</p>
-              <button className="btn wl-submit" type="submit" id="wl-submit">Join the waitlist</button>
+              <div className="wl-consent" id="wl-feedback-row">
+                <input id="wl-feedback" name="feedback" type="checkbox" aria-describedby="wl-status" />
+                <label htmlFor="wl-feedback">I'll try Blink and share honest feedback, and you may ask me for a short review.</label>
+              </div>
+              <p className="wl-fine">We keep your email, when you joined and what you agreed to. Nothing else. <a href="/privacy#waitlist">How we handle it</a>.</p>
+              <button className="btn wl-submit" type="submit" id="wl-submit">Get early access</button>
               <p className="wl-status" id="wl-status" role="status" aria-live="polite"></p>
               <noscript><p className="wl-status">This form needs JavaScript. To join, email <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>.</p></noscript>
             </form>

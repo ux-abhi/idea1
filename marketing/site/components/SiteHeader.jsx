@@ -13,7 +13,7 @@ export default function SiteHeader({ home = false, current }) {
           <a href="/#faq">FAQ</a>
           <a href="/docs" aria-current={current === "docs" ? "page" : undefined}>Docs</a>
         </nav>
-        <a className="btn small" href="/#waitlist" aria-label="Join the waitlist"><span>Join<span className="wide"> the waitlist</span></span></a>
+        <a className="btn small" href="/#waitlist" aria-label="Get early access"><span>Get<span className="wide"> early access</span></span></a>
       </div>
       <span className="head-notch" aria-hidden="true">
         <span className="eyes-look"><img className={home ? undefined : "css-blink"} src="/assets/eyes-idle.png" alt="" width="320" height="160" /></span>

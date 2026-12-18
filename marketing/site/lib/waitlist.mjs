@@ -18,7 +18,7 @@ export async function POST(request) {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-blink-mailer": process.env.MAILER_SECRET ?? "" },
       // Only the fields the waitlist reads; nothing else from the browser goes on.
-      body: JSON.stringify({ email: body.email, consent: body.consent, website: body.website, source: body.source }),
+      body: JSON.stringify({ email: body.email, consent: body.consent, website: body.website, source: body.source, early: body.early, feedback: body.feedback }),
     });
   } catch {
     return json(502, { error: "Something went wrong. Try again in a minute." });

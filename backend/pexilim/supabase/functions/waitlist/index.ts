@@ -61,6 +61,12 @@ Deno.serve(async (req) => {
     })) });
   }
 
+  // How many early-access spots are left, for the site's form. Public: it's one number.
+  if ((body as Record<string, unknown> | null)?.action === "spots") {
+    const { data, error } = await admin.rpc("early_spots_left");
+    return error ? json(502, { error: "Something went wrong." }) : json(200, { ok: true, left: data });
+  }
+
   // From the site's confirm and leave pages (a real click, not a link scanner opening the email's link).
   const action = parseAction(body);
   // The site's survey mailer, once someone presses Send: their answers and address, the first time only, so the site
@@ -81,13 +87,10 @@ Deno.serve(async (req) => {
   }
   if (action) {
     if (action.kind === "confirm") {
-      // Only the first click counts: opening the link again later never moves the confirm date.
-      const { data, error } = await admin.from("waitlist").update({ confirmed_at: new Date().toISOString() })
-        .eq("confirm_token", action.token).is("confirmed_at", null).select("id").maybeSingle();
+      // Confirms once (a later click never moves the date) and gives an early-access spot if one was asked for and is free.
+      const { data: spot, error } = await admin.rpc("confirm_signup", { p_token: action.token });
       if (error) return json(502, { error: "Something went wrong. Try again in a minute." });
-      if (data) return json(200, { ok: true });
-      const { data: already } = await admin.from("waitlist").select("id").eq("confirm_token", action.token).maybeSingle();
-      return already ? json(200, { ok: true }) : json(404, { error: "This link has expired. Join again on the site." });
+      return spot ? json(200, { ok: true, spot }) : json(404, { error: "This link has expired. Join again on the site." });
     }
     const { error } = await admin.from("waitlist").delete().eq("unsubscribe", action.token);
     return error ? json(502, { error: "Something went wrong. Try again in a minute." }) : json(200, { ok: true });
@@ -109,7 +112,8 @@ Deno.serve(async (req) => {
   // Unconfirmed signups don't linger: a month after joining without confirming, they're gone.
   await admin.from("waitlist").delete().is("confirmed_at", null).lt("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString());
 
-  const { data: row, error } = await admin.from("waitlist").insert(signup).select("confirm_token, unsubscribe").maybeSingle();
+  const consented = signup.wants_early ? { feedback_consent_at: new Date().toISOString() } : {};
+  const { data: row, error } = await admin.from("waitlist").insert({ ...signup, ...consented }).select("confirm_token, unsubscribe").maybeSingle();
   if (error && error.code !== "23505") return json(502, { error: "Something went wrong. Try again in a minute." });
   // A new row: hand the mailer the links to email.
   const links = (r: { confirm_token: string; unsubscribe: string }) =>

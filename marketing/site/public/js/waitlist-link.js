@@ -16,7 +16,7 @@
         body: JSON.stringify({ action: button.dataset.action, token }) });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.ok) {
-        status.textContent = button.dataset.done;
+        status.textContent = body.spot === "early" && button.dataset.doneEarly ? button.dataset.doneEarly : button.dataset.done;
         button.hidden = true;
         // Confirmed: offer the five quick questions, with the same code (it proves who's answering).
         const cta = document.getElementById("survey-cta");

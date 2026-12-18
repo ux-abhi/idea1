@@ -1,17 +1,19 @@
 // © Pexilim
 // The trust boundary for the waitlist form: only a plain email, with consent, from a person (not the honeypot).
 
-export type Signup = { email: string; source: string };
+export type Signup = { email: string; source: string; wants_early: boolean };
 
-/** { email, consent: true, website: "" (honeypot), source? } → a signup; "bot" when the honeypot is filled; else why not. */
+/** { email, consent: true, website: "" (honeypot), source?, early?, feedback? } → a signup; "bot" when the honeypot is
+ *  filled; else why not. Early access needs the second box too: the promise to share honest feedback. */
 export function parseSignup(body: unknown): Signup | "bot" | string {
-  const { email, consent, website, source } = (body ?? {}) as Record<string, unknown>;
+  const { email, consent, website, source, early, feedback } = (body ?? {}) as Record<string, unknown>;
   if (typeof website === "string" && website.trim() !== "") return "bot";
   if (consent !== true) return "Please tick the box so we may email you.";
+  if (early === true && feedback !== true) return "Tick the feedback box to get early access.";
   const address = typeof email === "string" ? email.trim().toLowerCase() : "";
   if (address.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) return "That doesn't look like an email address.";
   const from = typeof source === "string" && /^[a-z0-9-]{1,40}$/.test(source) ? source : "site";
-  return { email: address, source: from };
+  return { email: address, source: from, wants_early: early === true };
 }
 
 /** Only our site (and a local preview) may call this from a browser. */

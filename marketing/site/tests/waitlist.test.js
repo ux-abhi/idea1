@@ -24,3 +24,9 @@ test("needs a plausible email and consent before sending", () => {
   assert.equal(checkInput("a@b.co", false).field, "consent");
   assert.equal(checkInput("a@b.co", true), null);
 });
+
+test("early access also needs the feedback box; the waitlist doesn't", () => {
+  assert.equal(checkInput("a@b.co", true, true, false).field, "feedback");
+  assert.equal(checkInput("a@b.co", true, true, true), null);
+  assert.equal(checkInput("a@b.co", true, false, false), null);
+});
