@@ -300,6 +300,23 @@ mark.hl.soft { color: var(--ink); background-image: linear-gradient(transparent 
 .eyes-look img { width: 100%; height: auto; aspect-ratio: 2 / 1; transform-origin: 50% 55%; transition: translate .45s var(--ease-out); }
 .word { display: inline-block; }
 
+/* ---------- Film ---------- */
+.film-frame { position: relative; border-radius: var(--r-tile); overflow: hidden; border: 1px solid var(--gray4); background: var(--black); aspect-ratio: 16 / 9; }
+.film-frame video { width: 100%; height: 100%; object-fit: cover; }
+.play {
+  position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 14px;
+  padding: clamp(16px, 3vw, 32px); border: 0; cursor: pointer; color: #fff; font-weight: 600; font-size: 17px;
+  background: linear-gradient(transparent 55%, rgba(0, 0, 0, .6));
+}
+.play > span:last-child { margin-bottom: clamp(13px, 1.7vw, 21px); }
+.play .disc {
+  width: clamp(52px, 6vw, 68px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .18); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  transition: transform .3s var(--ease-pop), background-color .2s;
+}
+.play:hover .disc { transform: scale(1.08); background: var(--blue-btn); }
+.play svg { width: 34%; margin-left: 8%; }
+
 /* ---------- Everyday bento: 3 columns, 2 rows; Ask is wide, the two dark tiles sit on the diagonal ---------- */
 .bento { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .t-ask { grid-column: span 2; }

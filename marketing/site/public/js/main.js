@@ -37,6 +37,29 @@ if (!reduce) {
   setTimeout(blink, 1600);
 }
 
+/* ---------- Film: click to play, with sound; the browser's controls pause it ---------- */
+const video = $("#film-video"), playBtn = $("#film-play");
+const playLabel = playBtn.querySelector("span:last-child");
+const playFilm = () => {
+  playBtn.hidden = true;
+  video.controls = true;
+  video.play().catch(() => {}); // the visitor can still press play in the controls
+};
+playBtn.addEventListener("click", playFilm);
+$("[data-play-film]").addEventListener("click", playFilm);
+// At the end: back to the poster with "Play again".
+video.addEventListener("ended", () => {
+  video.controls = false;
+  video.currentTime = 0;
+  playLabel.textContent = "Play again";
+  playBtn.hidden = false;
+});
+// Scrolled away while playing: pause (the controls resume it); sound shouldn't follow you down the page.
+new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting && !video.paused) video.pause();
+}, { threshold: 0.25 }).observe(video);
+
+
 /* ---------- Moods ---------- */
 const moods = $$(".mood");
 for (const m of moods) new Image().src = `assets/eyes-${m.dataset.mood}.png`; // no flash on switch
@@ -279,6 +302,8 @@ if (motion) {
   const dayIn = () => gsap.from("#day-mock .block", { scaleX: 0, duration: 0.7, delay: 0.15, stagger: 0.08, ease: "power3.out" });
   onEnter(".showcase", () => { if (intros.day) { delete intros.day; dayIn(); } });
   intros.day = dayIn;
+  // The film grows to full size as it comes up.
+  gsap.fromTo(".film-frame", { scale: 0.9 }, { scale: 1, ease: "none", scrollTrigger: { trigger: ".film-frame", start: "top bottom", end: "top 30%", scrub: 0.6 } });
   intros.widgets = () => gsap.from("#widgets-mock .widget", { y: 16, opacity: 0, duration: 0.5, delay: 0.15, stagger: 0.07, ease: "power3.out", clearProps: "transform,opacity" });
 
   // Privacy: the Mac, the server and the AI come up in order, then the wires draw between them.

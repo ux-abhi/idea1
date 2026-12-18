@@ -57,7 +57,7 @@ export default function Home() {
             <p className="lede hero-in">Blink lives in your MacBook's notch. Your next meeting, your to-dos, notes and habits are <mark className="hl soft">right where you already look</mark>.</p>
             <div className="cta-row hero-in">
               <a className="btn" href="#waitlist">Get early access</a>
-              <a className="btn ghost" href="#features">See what it does</a>
+              <a className="btn ghost" href="#film" data-play-film>Watch the film</a>
             </div>
             <p className="cta-note hero-in">For MacBooks with a notch, on macOS 26. Free during early access.</p>
           </div>
@@ -86,6 +86,25 @@ export default function Home() {
               <figcaption className="sr-only">A MacBook screen. Blink's eyes sit in the notch, which opens to show what matters right now: the next meeting, a reminder, what's playing, a habit and a timer.</figcaption>
             </figure>
             <div className="moments" id="hero-moments" role="group" aria-label="Show a moment in the notch"></div>
+          </div>
+        </section>
+
+        {/* Film (dark) */}
+        <section id="film" className="band dark" aria-labelledby="film-title">
+          <div className="wrap">
+            <div className="head">
+              <h2 id="film-title">Make it yours, in 60 seconds.</h2>
+              <p className="sub">Pick the eyes, choose the widgets, and spend a day with Blink. With sound.</p>
+            </div>
+            <div className="film-frame">
+              <video id="film-video" preload="none" playsInline poster="/assets/blink-film-poster.jpg" width="1280" height="720" aria-label="Blink film, 60 seconds, with music">
+                <source src="/assets/blink-film.mp4" type="video/mp4" />
+              </video>
+              <button className="play" type="button" id="film-play">
+                <span className="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M6 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L7.5 3.64A1 1 0 0 0 6 4.5z" /></svg></span>
+                <span>Play the film</span>
+              </button>
+            </div>
           </div>
         </section>
 
