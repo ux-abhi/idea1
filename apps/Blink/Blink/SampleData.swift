@@ -91,14 +91,6 @@ enum SampleData {
         }
     }
 
-    /// A track for the Music widget, in full and long.
-    static var nowPlaying: NowPlaying? {
-        guard set == "full" || set == "long" else { return nil }
-        return NowPlaying(player: "Music", bundleID: "com.apple.Music",
-                          title: set == "long" ? "A very long song title that goes on and on past the edge" : "Weightless",
-                          artist: "Marconi Union", position: 116, duration: 308, playing: true)
-    }
-
     /// A meeting in 25 minutes, in full and long.
     static var agenda: Agenda {
         guard set == "full" || set == "long" else { return .empty }

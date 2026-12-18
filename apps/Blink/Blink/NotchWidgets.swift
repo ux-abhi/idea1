@@ -91,7 +91,7 @@ extension AppModel {
 struct NotchWidgetsView: View {
     let app: AppModel
     @AppStorage(NotchWidget.key) private var raw = NotchWidget.defaultRaw
-    @State private var music: NowPlaying?
+    @State private var music = NowPlaying.State.nothing
 
     private var nextMeeting: AgendaEvent? {
         app.agenda.events.first { !$0.allDay && $0.end > .now && Calendar.current.isDateInToday($0.start) }
@@ -112,7 +112,7 @@ struct NotchWidgetsView: View {
             switch widget {
             case .meeting: nextMeeting != nil
             case .mac: true
-            case .music: music != nil
+            case .music: true // always, with what the player is doing
             case .todo: nextTodo != nil
             case .reminder: nextReminder != nil
             }
@@ -143,25 +143,18 @@ struct NotchWidgetsView: View {
         .task {
             guard NotchWidget.shown(raw).contains(.music) else { return }
             while !Task.isCancelled {
-                music = await NowPlaying.current() ?? Self.sampleTrack // what's really playing wins over the demo track
+                music = await NowPlaying.current()
                 try? await Task.sleep(for: .seconds(2))
             }
         }
     }
 
-    private static var sampleTrack: NowPlaying? {
-        #if DEBUG
-        SampleData.nowPlaying
-        #else
-        nil
-        #endif
-    }
 
     @ViewBuilder
     private func widget(_ widget: NotchWidget) -> some View {
         switch widget {
         case .meeting: if let nextMeeting { MeetingWidget(event: nextMeeting) }
-        case .music: if let track = music { MusicWidget(track: track) { music = await NowPlaying.current() } }
+        case .music: MusicWidget(state: music) { music = await NowPlaying.current() }
         case .todo: if let first = nextTodo { TodoWidget(todo: first, count: app.todos.count) { Task { await app.complete(id: first.id) } } }
         case .reminder: if let nextReminder { ReminderWidget(app: app, todo: nextReminder) }
         case .mac: MacHealthCard().widgetCard()
@@ -234,31 +227,70 @@ private struct MeetingWidget: View {
 }
 
 private struct MusicWidget: View {
-    let track: NowPlaying
+    let state: NowPlaying.State
     let changed: () async -> Void
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Image(systemName: "music.note").font(.headline).foregroundStyle(.white)
+                Image(systemName: "music.note")
+                    .font(.headline).foregroundStyle(.white.opacity(track == nil ? 0.5 : 1))
                     .frame(width: 40, height: 40)
-                    .background(LinearGradient(colors: [.orange, .pink, .purple], startPoint: .topLeading, endPoint: .bottomTrailing),
-                                in: .rect(cornerRadius: 10))
+                    .background(artwork, in: .rect(cornerRadius: 10))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(track.title).font(.headline).lineLimit(1)
-                    Text(track.artist).font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                    Text(title).font(.headline).lineLimit(1)
+                    Text(detail).font(.caption).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
+            controls
+        }
+        .widgetCard()
+        .background(track == nil ? AnyShapeStyle(.clear)
+                                  : AnyShapeStyle(LinearGradient(colors: [.red.opacity(0.35), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)),
+                    in: .rect(cornerRadius: Tokens.Radius.tile, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Music: \(title), \(detail)")
+    }
+
+    private var track: NowPlaying? { if case .track(let track) = state { track } else { nil } }
+    private var playing: Bool { track?.playing ?? false }
+    private var artwork: AnyShapeStyle {
+        track == nil ? AnyShapeStyle(.white.opacity(0.1))
+                     : AnyShapeStyle(LinearGradient(colors: [.orange, .pink, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+
+    private var title: String {
+        switch state {
+        case .track(let track): track.title
+        case .notAllowed: "Can't see the music"
+        case .idle, .nothing: "Nothing playing"
+        }
+    }
+
+    private var detail: String {
+        switch state {
+        case .track(let track): track.playing ? track.artist : "\(track.artist) · paused"
+        case .notAllowed(let player): "Allow Blink to see \(player)"
+        case .idle(let player, _): "\(player) is open"
+        case .nothing: "Music and Spotify show here"
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        switch state {
+        case .track(let track):
             // A streamed song often has no length in Music: then just the controls, no bar or times.
             let known = track.duration > 0
             if known { ProgressView(value: min(1, track.position / track.duration)).tint(.white) }
             HStack {
                 if known { Text(Duration.seconds(track.position).formatted(.time(pattern: .minuteSecond))).font(.caption2.monospacedDigit()) }
                 Spacer()
-                control("backward.fill", "previous track", label: "Previous")
-                control(track.playing ? "pause.fill" : "play.fill", "playpause", label: track.playing ? "Pause" : "Play", big: true)
-                control("forward.fill", "next track", label: "Next")
+                control("backward.fill", "previous track", to: track.bundleID, label: "Previous")
+                control(track.playing ? "pause.fill" : "play.fill", "playpause", to: track.bundleID, label: track.playing ? "Pause" : "Play", big: true)
+                control("forward.fill", "next track", to: track.bundleID, label: "Next")
                 Spacer()
                 if known {
                     Text("−" + Duration.seconds(max(0, track.duration - track.position)).formatted(.time(pattern: .minuteSecond)))
@@ -266,16 +298,31 @@ private struct MusicWidget: View {
                 }
             }
             .foregroundStyle(.white.opacity(0.8))
+        case .idle(_, let bundleID):
+            HStack { Spacer(); control("play.fill", "play", to: bundleID, label: "Play", big: true); Spacer() }
+        case .notAllowed:
+            pill("Allow") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") { NSWorkspace.shared.open(url) }
+            }
+        case .nothing:
+            pill("Open Music") {
+                if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Music") {
+                    NSWorkspace.shared.openApplication(at: url, configuration: .init())
+                }
+            }
         }
-        .widgetCard()
-        .background(LinearGradient(colors: [.red.opacity(0.35), .clear], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: .rect(cornerRadius: Tokens.Radius.tile, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(track.player): \(track.title) by \(track.artist)")
     }
 
-    private func control(_ symbol: String, _ command: String, label: String, big: Bool = false) -> some View {
-        Button { Task { await track.send(command); await changed() } } label: {
+    private func pill(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.callout.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6)
+                .background(.white.opacity(0.12), in: .rect(cornerRadius: 10))
+        }
+        .buttonStyle(PressStyle())
+    }
+
+    private func control(_ symbol: String, _ command: String, to bundleID: String, label: String, big: Bool = false) -> some View {
+        Button { Task { await NowPlaying.send(command, to: bundleID); await changed() } } label: {
             Image(systemName: symbol).font(big ? .callout : .caption)
                 .foregroundStyle(big ? .black : .white)
                 .frame(width: big ? 30 : 24, height: big ? 30 : 24)

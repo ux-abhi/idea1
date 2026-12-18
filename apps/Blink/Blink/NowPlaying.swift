@@ -19,14 +19,26 @@ nonisolated struct NowPlaying: Equatable, Sendable {
     /// never the main thread (that froze the notch). One serial queue, since NSAppleScript isn't thread-safe.
     private static let queue = DispatchQueue(label: "blink.nowplaying")
 
-    /// The first open player with a track, or nil (none open, stopped, or not allowed in Privacy › Automation).
-    static func current() async -> NowPlaying? {
+    /// What the Music widget shows.
+    enum State: Equatable, Sendable {
+        /// Neither Music nor Spotify is open.
+        case nothing
+        /// A player is open with nothing playing.
+        case idle(player: String, bundleID: String)
+        /// macOS hasn't let Blink ask the player (Privacy & Security › Automation).
+        case notAllowed(player: String)
+        case track(NowPlaying)
+    }
+
+    static func current() async -> State {
         await withCheckedContinuation { continuation in
             queue.async { continuation.resume(returning: read()) }
         }
     }
 
-    nonisolated private static func read() -> NowPlaying? {
+    /// The first open player with a track wins; else the first open one's idle or not-allowed state.
+    nonisolated private static func read() -> State {
+        var fallback = State.nothing
         for (id, name) in players where !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
             let script = """
             tell application id "\(id)"
@@ -35,11 +47,15 @@ nonisolated struct NowPlaying: Equatable, Sendable {
                 return (name of t) & linefeed & (artist of t) & linefeed & (player position as text) & linefeed & ((duration of t) as text) & linefeed & ((player state is playing) as text)
             end tell
             """
-            guard let output = NSAppleScript(source: script)?.executeAndReturnError(nil).stringValue,
-                  let track = parse(output, player: name, bundleID: id) else { continue }
-            return track
+            var error: NSDictionary?
+            let output = NSAppleScript(source: script)?.executeAndReturnError(&error).stringValue
+            if let track = output.flatMap({ parse($0, player: name, bundleID: id) }) { return .track(track) }
+            if fallback == .nothing {
+                // -1743: the user said no, or hasn't been asked yet in a way that stuck.
+                fallback = (error?[NSAppleScript.errorNumber] as? Int) == -1743 ? .notAllowed(player: name) : .idle(player: name, bundleID: id)
+            }
         }
-        return nil
+        return fallback
     }
 
     /// "Title⏎Artist⏎position⏎duration⏎true". Spotify gives the duration in milliseconds, Music in seconds; a German Mac
@@ -54,11 +70,11 @@ nonisolated struct NowPlaying: Equatable, Sendable {
                           position: number(lines[2]), duration: duration, playing: lines[4].trimmingCharacters(in: .whitespaces) == "true")
     }
 
-    /// "playpause", "previous track" or "next track", sent to the player that's playing.
-    func send(_ command: String) async {
+    /// "playpause", "play", "previous track" or "next track", sent to that player.
+    static func send(_ command: String, to bundleID: String) async {
         let source = "tell application id \"\(bundleID)\" to \(command)"
         await withCheckedContinuation { continuation in
-            Self.queue.async {
+            queue.async {
                 NSAppleScript(source: source)?.executeAndReturnError(nil)
                 continuation.resume()
             }
