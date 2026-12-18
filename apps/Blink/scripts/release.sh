@@ -29,7 +29,7 @@ xcodebuild -exportArchive -archivePath "$OUT/Blink.xcarchive" -exportPath "$OUT/
 
 APP="$OUT/export/Blink.app"
 codesign --verify --deep --strict "$APP"
-codesign -dv "$APP" 2>&1 | grep -q "Authority=Developer ID Application" || { echo "error: not signed with Developer ID"; exit 1; }
+codesign -dv --verbose=2 "$APP" 2>&1 | grep -q "Authority=Developer ID Application" || { echo "error: not signed with Developer ID"; exit 1; }
 # The download must be as protected as the Xcode build: sandboxed, with calendar access, and no debugging entitlement.
 ENT=$(codesign -d --entitlements - "$APP" 2>/dev/null)
 for key in app-sandbox network.client network.server personal-information.calendars; do
