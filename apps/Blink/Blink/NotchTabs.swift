@@ -530,31 +530,52 @@ struct HabitWeek: View {
     }
 }
 
-/// Type or pick one emoji (⌃⌘Space opens the picker); Use Letter goes back to the first letter.
+/// A grid of habit emojis: one click picks and closes. More… opens the Mac's emoji picker for any other; Use Letter
+/// goes back to the first letter.
 private struct IconEditor: View {
     let current: String?
     let save: (String?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var more = false
     @State private var text = ""
     @FocusState private var focused: Bool
 
+    static let common = ["💧", "🏃", "🚶", "🧘", "💪", "📚", "✍️", "🧠", "😴", "🛏️", "🦷", "💊",
+                         "🥗", "🍎", "☕️", "🚭", "📵", "💰", "🧹", "🌱", "☀️", "🎸", "🎨", "🙏"]
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Habit icon").font(.headline)
-            HStack {
-                TextField("Emoji", text: $text)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 70)
-                    .focused($focused)
-                    .onChange(of: text) { _, new in
-                        // Keep one character: the emoji just typed or picked.
-                        if let last = new.last { let one = String(last); if one != text { text = one }; save(one) }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(32), spacing: 4), count: 6), spacing: 4) {
+                ForEach(Self.common, id: \.self) { emoji in
+                    Button { pick(emoji) } label: {
+                        Text(emoji).font(.title2).frame(width: 32, height: 32)
+                            .background(current == emoji ? Color.accentColor.opacity(0.3) : .clear, in: .rect(cornerRadius: 7))
+                            .contentShape(.rect)
                     }
-                Button("Emoji…") { focused = true; NSApp.orderFrontCharacterPalette(nil) }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(current == emoji ? .isSelected : [])
+                }
             }
-            Button("Use Letter") { text = ""; save(nil) }
+            HStack {
+                if more {
+                    // The Mac's picker types into this box; the emoji picked there is saved at once.
+                    TextField("", text: $text).textFieldStyle(.roundedBorder).frame(width: 44).focused($focused)
+                        .onChange(of: text) { _, new in if let last = new.last { pick(String(last)) } }
+                        .accessibilityLabel("Emoji")
+                } else {
+                    Button("More…") { more = true; focused = true; NSApp.orderFrontCharacterPalette(nil) }
+                }
+                Spacer()
+                Button("Use Letter") { save(nil); dismiss() }
+            }
+            .controlSize(.small)
         }
-        .padding(14)
-        .onAppear { text = current ?? ""; focused = true }
+        .padding(12)
+    }
+
+    private func pick(_ emoji: String) {
+        save(emoji)
+        dismiss()
     }
 }
 
