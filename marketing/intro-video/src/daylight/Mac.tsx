@@ -91,12 +91,12 @@ export const Today: React.FC<{ at?: number; until?: string; slot?: string }> = (
           <span style={{ fontSize: 18 * u, color: "rgba(255,255,255,0.6)" }}>Sara, Max and you</span>
         </div>
       </Tile>
-      <Tile at={at + 6}>
+      <Tile at={at + 18}>
         <Label icon="♪" tint={L.pink}>Music</Label>
         <div style={{ fontSize: 26 * u, fontWeight: 700, marginTop: 8 * u }}>Nothing playing</div>
         <div style={{ fontSize: 17 * u, color: "rgba(255,255,255,0.55)", marginTop: 2 * u }}>Play in Music or Spotify</div>
       </Tile>
-      <Tile at={at + 12}>
+      <Tile at={at + 36}>
         <Label icon="!" tint={L.orange}>Remind · at 15:00</Label>
         <div style={{ fontSize: 26 * u, fontWeight: 700, marginTop: 8 * u }}>Call the landlord</div>
         <div style={{ fontSize: 17 * u, color: "rgba(255,255,255,0.55)", marginTop: 2 * u }}>Saved in Reminders</div>

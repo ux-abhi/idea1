@@ -1,6 +1,7 @@
 // "Daylight": the Blink for Users film in a light theme, 16:9, 60 s. The story is making Blink yours (eyes, widgets),
 // then a day with it from sunrise to evening. Same track and beat grid as the other films (36-frame beats).
 import { AbsoluteFill, Series } from "remotion";
+import { Sfx } from "./kinetic";
 import { Music } from "./Music";
 import * as S from "./daylight/Scenes";
 
@@ -20,6 +21,10 @@ export const BlinkDaylight: React.FC = () => (
         </Series.Sequence>
       ))}
     </Series>
+    {SCENES.slice(1, -1).map((_, i) => {
+      const at = SCENES.slice(0, i + 1).reduce((n, [, d]) => n + d, 0);
+      return <Sfx key={i} name="whoosh" at={at - 6} volume={0.3} />;
+    })}
     <Music jumpAt={3168} />
   </AbsoluteFill>
 );
