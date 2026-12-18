@@ -37,3 +37,6 @@ GoogleService-Info.plist
 
 # Local build settings (§36.9)
 apps/Blink/Config/Local.xcconfig
+
+# Private signing keys (Sparkle update key etc.): never committed
+keys/
