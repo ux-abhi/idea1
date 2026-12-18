@@ -550,8 +550,8 @@ struct HabitWeek: View {
 /// Year: every day of the year as a small square. Everything comes from this Mac.
 private struct HabitHistoryView: View {
     let app: AppModel
-    enum Span: String, CaseIterable { case month = "Month", year = "Year" }
-    @State private var span = Span.month
+    enum Span: String, CaseIterable { case week = "Week", month = "Month", year = "Year" }
+    @State private var span = Span.week
     @State private var habitID: String?
     @State private var anchor = Date.now
     @AppStorage("habits.icons") private var iconsRaw = ""
@@ -559,29 +559,6 @@ private struct HabitHistoryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 6) {
-                    ForEach(app.habits) { h in
-                        let on = h.id == habit?.id
-                        let t = HabitWeek.tint(for: h.id)
-                        Button { habitID = h.id } label: {
-                            HStack(spacing: 6) {
-                                Text(HabitWeek.icons(iconsRaw)[h.id] ?? HabitWeek.letter(h.name))
-                                    .font(.callout.weight(.bold)).foregroundStyle(t)
-                                Text(h.name).lineLimit(1).frame(maxWidth: 140)
-                            }
-                            .font(.callout.weight(.medium))
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(on ? t.opacity(0.3) : .primary.opacity(0.08), in: .capsule)
-                            .overlay(Capsule().strokeBorder(on ? t : .clear, lineWidth: 1))
-                            .contentShape(.capsule)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                    }
-                }
-            }
-            .scrollIndicators(.never)
             HStack(spacing: 6) {
                 Button("Earlier", systemImage: "chevron.left") { move(-1) }.labelStyle(.iconOnly).buttonStyle(.borderless)
                 Text(title).font(.headline).monospacedDigit()
@@ -589,19 +566,143 @@ private struct HabitHistoryView: View {
                     .disabled(!canGoLater)
                 Spacer()
                 Picker("Show", selection: $span) { ForEach(Span.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                    .pickerStyle(.segmented).labelsHidden().frame(width: 130)
+                    .pickerStyle(.segmented).labelsHidden().frame(width: 180)
             }
             if habit == nil {
                 Text("Add a habit to see it here.").foregroundStyle(.secondary)
-            } else if span == .month {
-                month
+            } else if span == .week {
+                weekCard
             } else {
-                year
+                chips
+                if span == .month { month } else { year }
+                Text(summary).font(.callout).foregroundStyle(.secondary)
             }
-            Text(summary).font(.callout).foregroundStyle(.secondary)
         }
         .padding(16)
-        .frame(width: span == .month ? 340 : 650)
+        .frame(width: span == .month ? 340 : span == .week ? 540 : 650)
+    }
+
+    private func icon(_ h: Habit) -> String { HabitWeek.icons(iconsRaw)[h.id] ?? HabitWeek.letter(h.name) }
+
+    /// One square per habit: filled when kept today, dashed while still to do; the one shown has a ring. Click to show it.
+    private var chips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(app.habits) { h in
+                    let on = h.id == habit?.id
+                    let t = HabitWeek.tint(for: h.id)
+                    let doneToday = app.answerToday(h) == .done
+                    Button { habitID = h.id } label: {
+                        Text(icon(h)).font(.system(size: 15, weight: .bold)).foregroundStyle(t)
+                            .frame(width: 30, height: 30)
+                            .background(doneToday ? t.opacity(0.3) : .clear, in: .rect(cornerRadius: 9, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .strokeBorder(doneToday ? .clear : .white.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                            }
+                            .overlay { if on { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(t, lineWidth: 2).padding(-3) } }
+                            .padding(3)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .help(h.name)
+                    .accessibilityLabel(h.name)
+                    .accessibilityValue(doneToday ? "Done today" : "Not done today")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+                if let habit { Text(habit.name).font(.callout.weight(.semibold)).lineLimit(1).padding(.leading, 6) }
+            }
+        }
+        .scrollIndicators(.never)
+    }
+
+    // MARK: Week
+
+    private var weekDays: [Date] {
+        let start = cal.dateInterval(of: .weekOfYear, for: anchor)?.start ?? anchor
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    /// After the widget board's habit card: the run on the left; today's count, the habits and the week on the right.
+    private var weekCard: some View {
+        let todayDue = app.habits.filter(app.isScheduledToday)
+        let doneToday = todayDue.filter { app.answerToday($0) == .done }.count
+        let week = habit.map { HabitHistory.kept($0, answers: app.habitAnswers[$0.id] ?? [:],
+                                                 in: DateInterval(start: weekDays[0], end: weekDays[6].addingTimeInterval(86_400)),
+                                                 today: app.habitToday, calendar: cal) } ?? (kept: 0, counted: 0)
+        return HStack(spacing: 14) {
+            VStack(spacing: 4) {
+                ZStack {
+                    Circle().stroke(.white.opacity(0.1), lineWidth: 8)
+                    Circle().trim(from: 0, to: week.counted == 0 ? 0 : Double(week.kept) / Double(week.counted))
+                        .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Text(habit.map(icon) ?? "").font(.title2.weight(.bold)).foregroundStyle(tint)
+                }
+                .frame(width: 76, height: 76)
+                let streak = habit.map { app.progress($0).streak } ?? 0
+                Text(streak == 1 ? "1 day" : "\(streak) days").font(.title2.bold()).padding(.top, 6)
+                Text("habit run").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(width: 140)
+            .frame(maxHeight: .infinity)
+            .background(.white.opacity(0.06), in: .rect(cornerRadius: 18, style: .continuous))
+            .accessibilityElement(children: .combine)
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(doneToday)").font(.system(size: 34, weight: .bold, design: .rounded))
+                    Text("/ \(todayDue.count) habits today").font(.title3).foregroundStyle(.secondary)
+                }
+                Capsule().fill(.white.opacity(0.08)).frame(height: 10)
+                    .overlay(alignment: .leading) {
+                        GeometryReader { g in
+                            Capsule().fill(.white)
+                                .frame(width: todayDue.isEmpty ? 0 : g.size.width * Double(doneToday) / Double(todayDue.count))
+                        }
+                    }
+                    .accessibilityHidden(true)
+                chips
+                HStack(spacing: 0) {
+                    ForEach(weekDays, id: \.self) { day in weekDot(day).frame(maxWidth: .infinity) }
+                }
+                .padding(.vertical, 10)
+                .background(.white.opacity(0.06), in: .rect(cornerRadius: 16, style: .continuous))
+                Text(week.counted == 0 ? "Nothing to count yet this week" : "\(week.kept) of \(week.counted) days kept this week")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A day of the week: filled with a check when kept; click to tick it or undo it.
+    private func weekDot(_ day: Date) -> some View {
+        let open = due(day)
+        let a = answer(day)
+        let done = a == .done
+        let today = cal.isDate(day, inSameDayAs: app.habitToday)
+        return Button {
+            guard let habit else { return }
+            Task { await app.answer(habit, done ? nil : .done, on: day) }
+        } label: {
+            VStack(spacing: 5) {
+                ZStack {
+                    Circle().fill(done ? tint : .white.opacity(open ? 0.1 : 0.04)).frame(width: 30, height: 30)
+                        .shadow(color: done ? tint.opacity(0.5) : .clear, radius: 5)
+                    if done {
+                        Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(.white)
+                    } else if a == .skipped || a == .notToday {
+                        Image(systemName: "minus").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    }
+                }
+                Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.caption)
+                    .foregroundStyle(today ? .primary : .secondary).fontWeight(today ? .bold : .regular)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(!open)
+        .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+        .accessibilityValue(done ? "Done" : a == .skipped ? "Skipped" : a == .notToday ? "Not today" : open ? "Not done" : "Not due")
     }
 
     /// The habit shown: the one picked, else the first.
@@ -705,21 +806,28 @@ private struct HabitHistoryView: View {
     // MARK: Header
 
     private var title: String {
-        span == .month ? anchor.formatted(.dateTime.month(.wide).year()) : anchor.formatted(.dateTime.year())
+        switch span {
+        case .week: guard let f = weekDays.first, let l = weekDays.last else { return "" }
+            return (f..<l).formatted(.interval.day().month(.abbreviated))
+        case .month: return anchor.formatted(.dateTime.month(.wide).year())
+        case .year: return anchor.formatted(.dateTime.year())
+        }
     }
 
+    private var unit: Calendar.Component { span == .week ? .weekOfYear : span == .month ? .month : .year }
+
     private var canGoLater: Bool {
-        let unit: Calendar.Component = span == .month ? .month : .year
+        let unit = self.unit
         return cal.compare(anchor, to: app.habitToday, toGranularity: unit) == .orderedAscending
     }
 
     private func move(_ by: Int) {
-        anchor = cal.date(byAdding: span == .month ? .month : .year, value: by, to: anchor) ?? anchor
+        anchor = cal.date(byAdding: unit, value: by, to: anchor) ?? anchor
     }
 
     /// "18 of 26 days kept", by HabitHistory's rules.
     private var summary: String {
-        let unit: Calendar.Component = span == .month ? .month : .year
+        let unit = self.unit
         guard let habit, let interval = cal.dateInterval(of: unit, for: anchor) else { return "" }
         let r = HabitHistory.kept(habit, answers: app.habitAnswers[habit.id] ?? [:], in: interval, today: app.habitToday, calendar: cal)
         return r.counted == 0 ? "Nothing to count yet" : "\(r.kept) of \(r.counted) days kept"
