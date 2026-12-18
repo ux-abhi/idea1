@@ -6,40 +6,35 @@ import SwiftUI
 
 /// Blink for Users' one settings window, opened from the gear in the notch (ADR-0007 §3).
 struct UserSettings: View {
+    /// Account sits last, with what used to be About; the looks (eyes, notch, widgets) share Customize.
     enum Page: String, CaseIterable, Identifiable {
-        case account, general, calendar, notch, widgets, eyes, ai, shortcuts, permissions, about
+        case general, calendar, customize, ai, shortcuts, permissions, account
         var id: Self { self }
         var title: String {
             switch self {
-            case .account: "Account"
             case .general: "General"
             case .calendar: "Calendar"
-            case .notch: "Notch"
-            case .widgets: "Widgets"
-            case .eyes: "Blink's Eyes"
+            case .customize: "Customize"
             case .ai: "AI"
             case .shortcuts: "Shortcuts"
             case .permissions: "Permissions"
-            case .about: "About"
+            case .account: "Account"
             }
         }
         var icon: String {
             switch self {
-            case .account: "person.crop.circle"
             case .general: "gearshape"
             case .calendar: "calendar"
-            case .notch: "rectangle.topthird.inset.filled"
-            case .widgets: "square.grid.2x2"
-            case .eyes: "eyes"
+            case .customize: "paintbrush"
             case .ai: "sparkles"
             case .shortcuts: "command"
             case .permissions: "lock.shield"
-            case .about: "info.circle"
+            case .account: "person.crop.circle"
             }
         }
     }
 
-    @AppStorage("userSettings.page") private var page = Page.eyes
+    @AppStorage("userSettings.page") private var page = Page.customize
     @Environment(AppModel.self) private var app
     /// Before signing in only Account is there; the rest appears once signed in.
     private var pages: [Page] { app.needsAccount ? [.account] : Page.allCases }
@@ -49,20 +44,33 @@ struct UserSettings: View {
             List(pages, selection: Binding(get: { page }, set: { if let p = $0 { page = p } })) { p in
                 Label(p.title, systemImage: p.icon).tag(p)
             }
+            .safeAreaInset(edge: .bottom) {
+                // Always in reach, never in the way: Blink is free, support is a thank-you that unlocks nothing.
+                if let url = Coffee.url, !app.needsAccount {
+                    Link(destination: url) {
+                        Label("Support Blink", systemImage: "heart.fill")
+                            .font(.callout.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 7)
+                            .background(.pink.opacity(0.16), in: .rect(cornerRadius: 8, style: .continuous))
+                            .foregroundStyle(.pink)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Blink is free. Your support keeps it going and doesn't change anything in the app.")
+                    .padding(10)
+                }
+            }
             .navigationSplitViewColumnWidth(190)
         } detail: {
             Group {
                 switch app.needsAccount ? .account : page {
-                case .account: AccountPage()
                 case .general: GeneralPage()
                 case .calendar: CalendarsPage()
-                case .notch: NotchPage()
-                case .widgets: WidgetsPage()
-                case .eyes: EyesPage()
+                case .customize: CustomizePage()
                 case .ai: AIPage()
                 case .shortcuts: ShortcutSettings()
                 case .permissions: PermissionsPage()
-                case .about: AboutPage()
+                case .account: AccountPage()
                 }
             }
             .navigationTitle(app.needsAccount ? Page.account.title : page.title)
@@ -111,6 +119,39 @@ enum NotchTabsShown {
     static func raw(_ tabs: Set<NotchTab>) -> String { tabs.map(\.rawValue).sorted().joined(separator: ",") }
 }
 
+/// Blink's eyes, the notch and its widgets: one page, three parts.
+private struct CustomizePage: View {
+    enum Part: String, CaseIterable, Identifiable {
+        case eyes, notch, widgets
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .eyes: "Blink's Eyes"
+            case .notch: "Notch"
+            case .widgets: "Widgets"
+            }
+        }
+    }
+    @AppStorage("userSettings.customize") private var part = Part.eyes
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Customize", selection: $part) {
+                ForEach(Part.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.top, 14)
+            switch part {
+            case .eyes: EyesPage()
+            case .notch: NotchPage()
+            case .widgets: WidgetsPage()
+            }
+        }
+    }
+}
+
 private struct NotchPage: View {
     @Environment(AppModel.self) private var app
     @AppStorage(RestStyle.key) private var restStyle = RestStyle.ears
@@ -152,6 +193,11 @@ private struct AccountPage: View {
     @Environment(\.webAuthenticationSession) private var webAuth
     @State private var working = false
     @State private var problem: String?
+    private var version: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return "\(v) (\(b))"
+    }
 
     var body: some View {
         Form {
@@ -161,6 +207,12 @@ private struct AccountPage: View {
                     LabeledContent("Plan", value: "Free during early access")
                 }
                 Section { Button("Sign Out") { Task { await app.signOutOfAccount() } } }
+                Section {
+                    LabeledContent("Version", value: version)
+                    Link("blinkk.app", destination: URL(string: "https://blinkk.app")!)
+                } header: { Text("About Blink") } footer: {
+                    Text("Your notes, tasks and habits are saved on this Mac. Nothing goes to a Pexilim server.")
+                }
             } else {
                 Section {
                     Button {
@@ -438,33 +490,4 @@ private struct CalendarsPage: View {
     }
 }
 
-private struct AboutPage: View {
-    private var version: String {
-        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-        return "\(v) (\(b))"
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                LabeledContent("Version", value: version)
-                LabeledContent("Plan", value: "Early access")
-            } footer: {
-                Text("Your notes, tasks and habits are saved on this Mac. Nothing goes to a Pexilim server.")
-            }
-            Section {
-                Link("blinkk.app", destination: URL(string: "https://blinkk.app")!)
-            }
-            if let url = Coffee.url {
-                Section {
-                    Link("Support Blink", destination: url)
-                } footer: {
-                    Text("Blink is free. If you enjoy it, your support keeps it going. It doesn't change anything in the app.")
-                }
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
 #endif
