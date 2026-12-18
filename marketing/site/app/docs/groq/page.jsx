@@ -20,7 +20,7 @@ export default function GroqPage() {
         <h2>Why your own key</h2>
         <ul>
           <li><b>It's free.</b> Groq has a free plan, and you don't add a card to use it.</li>
-          <li><b>It's yours.</b> The key is saved to your Blink account, and only your requests use it.</li>
+          <li><b>It's yours.</b> The key stays in your Mac's Keychain, and only your requests use it.</li>
           <li><b>It's optional.</b> Without a key, Blink uses Apple's free AI on your Mac (on Macs with Apple Intelligence).</li>
         </ul>
 
@@ -29,7 +29,7 @@ export default function GroqPage() {
           <li>Open <a href="https://console.groq.com/keys" rel="noopener">console.groq.com</a> and sign in. A Google account or an email works.</li>
           <li>Go to <span className="path">API Keys</span> and click <span className="path">Create API Key</span>. Name it “Blink”.</li>
           <li>Copy the key. It starts with <code>gsk_</code>, and Groq shows it only once.</li>
-          <li>Paste it in Blink: in the <span className="path">Your AI</span> step of setup, or later in <span className="path">Settings › Connections › Groq</span>. Click <span className="path">Save Key</span>.</li>
+          <li>Paste it in Blink: in the <span className="path">Your AI</span> step of setup, or later in <span className="path">Settings › AI</span>. Click <span className="path">Save Key</span>.</li>
         </ol>
         <p>Blink checks the key right away. If Groq refuses it, copy it again and paste it once more.</p>
 
@@ -43,7 +43,7 @@ export default function GroqPage() {
         <p>Blink still works. The notch assistant runs on Apple's on-device AI where Apple Intelligence is on, and dictation uses the Mac's own speech to text. Neither sends anything to an AI service. You can add a key any time.</p>
 
         <h2>Remove the key</h2>
-        <p>Open <span className="path">Settings › Connections</span>, find Groq and click <span className="path">Remove</span>. Blink goes back to Apple's on-device AI. To stop the key for good, delete it in Groq's <span className="path">API Keys</span> page too.</p>
+        <p>Open <span className="path">Settings › AI</span> and click <span className="path">Remove Key</span>. Blink goes back to Apple's on-device AI. To stop the key for good, delete it in Groq's <span className="path">API Keys</span> page too.</p>
 
         <h2>Need help?</h2>
         <p>Write to <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>.</p>

@@ -5,16 +5,16 @@ import DocsShell from "@/components/DocsShell";
 
 export const metadata = {
   title: "Set up Blink",
-  description: "How to set up Blink, the free notch assistant for Mac, from the first launch: your own server, sign in, your calendar, and the first things to try.",
+  description: "How to set up Blink, the free notch app for Mac, from the first launch: sign in, your calendars, an optional free AI key, your shortcuts, and the first things to try.",
   alternates: { canonical: "/docs/setup" },
 };
 
-// Screenshots are Blink's real setup screens (a sample meeting stands in for a real one). Retake them with the Debug
-// build's -docs.step launch argument when a screen changes: see DocsShot in apps/Blink/Blink/OnboardingView.swift.
-function Shot({ n, name, height, alt }) {
+// Screenshots are Blink for Users' real setup screens with sample data (the Debug build's -BlinkSample launch
+// argument, plus the user.onboarding.* flags to pick the step). Retake them when a screen changes.
+function Shot({ n, name, width, height, alt }) {
   return (
     <figure className="shot">
-      <img src={`/assets/docs/setup-${n}-${name}.png`} alt={alt} width="600" height={height} loading={n > 1 ? "lazy" : undefined} />
+      <img src={`/assets/docs/setup-${n}-${name}.png`} alt={alt} width={width} height={height} loading={n > 1 ? "lazy" : undefined} />
     </figure>
   );
 }
@@ -25,59 +25,73 @@ export default function SetupPage() {
       <SiteHeader current="docs" />
       <DocsShell current="/docs/setup">
         <h1>Set up Blink.</h1>
-        <p className="lede">From the first launch to your next meeting in the notch. It takes about five minutes, and you need no code and no terminal.</p>
+        <p className="lede">From the first launch to your day in the notch. It takes about two minutes.</p>
 
         <h2>Before you start</h2>
         <ul>
           <li>A MacBook with a notch, on macOS 26 or later.</li>
           <li>Blink in your Applications folder. Not there yet? Follow the <a href="/install">install guide</a> first.</li>
-          <li>A free <a href="https://supabase.com" rel="noopener">Supabase</a> account with an organization. Blink puts your private server there. Making the account takes a minute: sign up, confirm your email, and create an organization when Supabase asks.</li>
         </ul>
 
         <h2>1. Welcome</h2>
-        <p>Open Blink. It says hello and shows what it does: your day in the notch, your data on your own server, and nothing sent or booked without your OK. Click <span className="path">Get Started</span>.</p>
-        <Shot n={1} name="welcome" height={580} alt="Blink's welcome screen: the Blink eyes, “Meet Blink”, three short promises and a Get Started button." />
+        <p>Open Blink. A pair of eyes says hello. Click <span className="path">Get Started</span>.</p>
+        <Shot n={1} name="welcome" width={480} height={300} alt="Blink's welcome screen: the Blink eyes, “Hi, I'm Blink”, three short promises and a Get Started button." />
 
-        <h2>2. Your own server</h2>
-        <p>Blink keeps your notes, mail and money in a private server that belongs to you, not to us. Click <span className="path">Create My Server</span>. Supabase opens in your browser: sign in and allow Blink. Blink then creates the server and installs everything it needs, which takes about three minutes. If anything interrupts it, it picks up where it stopped.</p>
-        <Shot n={2} name="server" height={410} alt="The “Your own server” step with a Create My Server button and an “I already have a server” link." />
-        <p>Already set Blink up on another Mac? Choose <span className="path">I already have a server</span> and paste its address and publishable key, from your Blink project in Supabase under Project Settings › Data API and API Keys. If you used Blink on this Mac before, a <span className="path">Reconnect</span> button takes you straight back.</p>
+        <h2>2. Sign in</h2>
+        <p>Click <span className="path">Continue with Apple</span>. Blink gets only your email, and Apple lets you hide it. The account tells us someone uses Blink and holds nothing else: your notes, to-dos and habits stay on your Mac.</p>
 
-        <h2>3. Sign in</h2>
-        <p>Click <span className="path">Sign in with Supabase</span> and use the same Supabase account. Blink remembers it on this Mac, so you won't type a password. Prefer email? Open <span className="path">Sign in with email instead</span>. Picked the wrong server? <span className="path">Use a different one</span> takes you back.</p>
-        <Shot n={3} name="account" height={330} alt="The Sign in step with a Sign in with Supabase button, an email option and a link to use a different server." />
+        <h2>3. Your calendars</h2>
+        <p>Click <span className="path">Allow</span> next to Apple Calendar, and macOS asks about your calendars and reminders. Use Google Calendar? Click <span className="path">Connect</span>: Google opens in your browser and Blink asks only for your calendar. With Google connected, <code>/meet</code> books Google Meet calls. Blink brings up each meeting in the notch 10 minutes before it starts.</p>
+        <Shot n={3} name="calendar" width={600} height={375} alt="The Your calendars step with Allow for Apple Calendar and Connect for Google Calendar." />
 
-        <h2>4. See your day</h2>
-        <p>Click <span className="path">Allow Calendar</span>; macOS asks about your calendars and reminders. Blink then shows your real next meeting. It reads calendars on this Mac and taps you in the notch ten minutes before each meeting.</p>
-        <Shot n={4} name="calendar" height={370} alt="The See your day step showing the next meeting, “Design review with Sam”, beside a pair of Blink eyes." />
+        <h2>4. Your AI</h2>
+        <p>Optional. Paste a free Groq key for stronger answers and dictation, then click <span className="path">Save Key</span>. The <a href="/docs/groq">Groq guide</a> shows how to get one in two minutes. Or click <span className="path">Skip for now</span>: Blink then uses Apple's model on your Mac.</p>
+        <Shot n={4} name="ai" width={600} height={375} alt="The Your AI step with a field for a Groq key, Save Key and Skip for now." />
 
-        <h2>5. About you</h2>
-        <p>Tick <span className="path">I post on social media</span> if you'd like help with posts, and keep <span className="path">Open Blink when I log in</span> on so your day is ready when you sit down. Click <span className="path">Open Blink</span>. Mail, money and habits come later; Today shows what's left to set up, when you want it.</p>
-        <Shot n={5} name="about" height={350} alt="The About you step with a social media checkbox, an “AI is ready” line, an Open at login checkbox, and Skip and Open Blink buttons." />
+        <h2>5. Your shortcuts</h2>
+        <p>Four keys work from any app. Click <span className="path">Continue</span>; you can change them later in <span className="path">Settings › Shortcuts</span>.</p>
+        <Shot n={5} name="shortcuts" width={600} height={375} alt="The Your shortcuts step: ⌃⌥Space to ask, ⌃⌥V for Pocket, ⌃⌥K to find, ⌃⌥D to dictate." />
+
+        <h2>6. You're all set</h2>
+        <p>Click <span className="path">Continue</span>. Blink now lives in the notch and opens by itself when you log in.</p>
+        <Shot n={6} name="done" width={600} height={375} alt="“You're all set” with happy Blink eyes and a Continue button." />
+
+        <h2>Find your way around the notch</h2>
+        <p>Move the pointer onto the notch to peek at your next meeting; click it to open. Click anywhere outside to close it again. The open notch has six tabs:</p>
+        <ul>
+          <li><b>Today:</b> your meetings and widgets, such as weather, music and your next reminder.</li>
+          <li><b>To-do:</b> your to-dos, saved in Apple Reminders.</li>
+          <li><b>Notes:</b> quick notes, saved in Apple Notes in a folder called Blink.</li>
+          <li><b>Habits:</b> tick off each day, or mark a day skipped or missed.</li>
+          <li><b>Timer:</b> type minutes or start a 25-minute focus round.</li>
+          <li><b>Pocket:</b> everything you copied, and files you drop on the notch.</li>
+        </ul>
 
         <h2>First things to try</h2>
         <ul>
-          <li><kbd>⌃⌥Space</kbd> asks Blink anything: “What's left today?” or “remind me to call Sam at 4pm”.</li>
+          <li>Type in the notch's bar: <code>/remind call Sam at 4pm</code>, <code>/task pay rent friday</code>, <code>/note</code>, <code>/timer 10</code> or <code>/meet</code>.</li>
+          <li><kbd>⌃⌥Space</kbd> asks Blink anything: “What's left today?”</li>
           <li><kbd>⌃⌥D</kbd> dictates into any app: speak, then press it again to type it where your cursor is.</li>
-          <li><kbd>⌃⌥B</kbd> takes a voice command: “open Chrome and play Alphas”.</li>
-          <li><kbd>⌃⌥V</kbd> opens your clipboard history, and <kbd>⌃⌥K</kbd> searches everything.</li>
-          <li>Move the pointer onto the notch to peek at your day; click it to open.</li>
+          <li><kbd>⌃⌥V</kbd> opens Pocket, and <kbd>⌃⌥K</kbd> finds any note, task or reminder.</li>
         </ul>
-        <p>You can change any of these keys in <span className="path">Settings › Shortcuts</span>. All of them are on the <a href="/shortcuts">keyboard shortcuts</a> page.</p>
+        <p>Every key is on the <a href="/shortcuts">keyboard shortcuts</a> page.</p>
 
         <h2>Make it yours</h2>
+        <p>Hover the open notch and click the gear for Settings.</p>
         <ul>
-          <li><b>AI.</b> Chat works on this Mac for free. For mail sorting, drafts and better answers, add a free Groq key, or a Claude or OpenRouter key, in <span className="path">Settings › Connections</span>. Pick which model does what in <span className="path">Settings › AI</span>.</li>
-          <li><b>Mail.</b> Connect Gmail, iCloud or any IMAP mailbox in <span className="path">Settings › Connections</span>; Blink brings up only what matters.</li>
-          <li><b>A name.</b> Call your assistant something else in <span className="path">Settings › General › Name</span>.</li>
+          <li><b>Customize:</b> the eyes' style, the notch, and which widgets show on Today.</li>
+          <li><b>Calendar:</b> connect or disconnect Google.</li>
+          <li><b>AI:</b> add or remove your Groq key.</li>
+          <li><b>General:</b> open at login and sounds.</li>
+          <li><b>Account:</b> your sign-in, the version, and automatic updates.</li>
         </ul>
 
         <h2>If something goes wrong</h2>
         <ul>
-          <li><b>“No free project left”:</b> free Supabase accounts get two projects. Pause or delete one at supabase.com/dashboard, then try again.</li>
-          <li><b>Supabase asks for an organization:</b> create one on supabase.com (it's free), then click Create My Server again.</li>
-          <li><b>Calendar shows nothing:</b> allow Blink in System Settings › Privacy &amp; Security › Calendars.</li>
-          <li><b>Dictation or voice commands don't type:</b> allow Blink in System Settings › Privacy &amp; Security › Accessibility.</li>
+          <li><b>No meetings or reminders show:</b> allow Blink in System Settings › Privacy &amp; Security › Calendars and Reminders.</li>
+          <li><b>Dictation doesn't type:</b> allow Blink in System Settings › Privacy &amp; Security › Accessibility and Microphone.</li>
+          <li><b>Weather says it isn't available:</b> allow Blink in System Settings › Privacy &amp; Security › Location Services.</li>
+          <li><b>The notch doesn't open:</b> Blink needs a MacBook with a notch. Check that Blink is running: its eyes sit in the notch.</li>
         </ul>
 
         <h2>Need help?</h2>
