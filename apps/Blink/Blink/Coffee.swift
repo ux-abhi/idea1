@@ -20,7 +20,8 @@ struct CoffeeCard: View {
     @State private var due = false
 
     var body: some View {
-        Group {
+        // A VStack, not a Group: a Group with nothing in it has no view to run .task on, so the card never came.
+        VStack(spacing: 0) {
             if due, let url = Coffee.url { card(url) }
         }
         .task { countToday() }
@@ -54,6 +55,10 @@ struct CoffeeCard: View {
     }
 
     private func countToday() {
+        #if DEBUG
+        // To look at the card: shows it without counting a day or a showing.
+        if ProcessInfo.processInfo.arguments.contains("-BlinkCoffee") { due = true; return }
+        #endif
         let today = Date.now.formatted(.iso8601.year().month().day())
         if lastDay != today { lastDay = today; daysUsed += 1 }
         let isDue = CoffeeAsk.isDue(daysUsed: daysUsed, timesShown: timesShown,
