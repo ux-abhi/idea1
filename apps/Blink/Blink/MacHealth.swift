@@ -104,29 +104,25 @@ private struct Dial: View {
     }
 
     var body: some View {
-        VStack(spacing: 4) {
+        HStack(spacing: 7) {
             ZStack {
                 Circle().trim(from: 0, to: 0.75)
-                    .stroke(.white.opacity(0.12), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(.white.opacity(0.12), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                 Circle().trim(from: 0, to: 0.75 * value)
-                    .stroke(tint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                     .animation(reduceMotion ? nil : .smooth, value: value)
             }
             .rotationEffect(.degrees(135)) // the gap sits at the bottom, like a speedometer
-            .overlay {
-                VStack(spacing: 0) {
-                    Text(value, format: .percent.precision(.fractionLength(0)))
-                        .font(.callout.weight(.semibold).monospacedDigit())
-                        .contentTransition(.numericText())
-                    Image(systemName: symbol).font(.caption2).foregroundStyle(.white.opacity(0.5))
-                }
+            .overlay { Image(systemName: symbol).font(.caption2).foregroundStyle(.white.opacity(0.6)) }
+            .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(value, format: .percent.precision(.fractionLength(0)))
+                    .font(.callout.weight(.semibold).monospacedDigit())
+                    .contentTransition(.numericText())
+                Text(title).font(.caption2).foregroundStyle(.white.opacity(0.55))
             }
-            .frame(width: 54, height: 54)
-            Text(title).font(.caption).foregroundStyle(.white.opacity(0.6))
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(.white.opacity(0.06), in: .rect(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))

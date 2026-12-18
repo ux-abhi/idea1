@@ -8,9 +8,10 @@ struct NotchWidgetTests {
         #expect(NotchWidget.shown(NotchWidget.defaultRaw) == NotchWidget.allCases)
     }
 
-    @Test func pairsTwoSmallWidgetsInARow() {
-        #expect(NotchWidget.rows([.meeting, .todo, .reminder, .habits]) == [[.meeting], [.todo, .reminder], [.habits]])
-        #expect(NotchWidget.rows([.todo, .habits, .reminder]) == [[.todo], [.habits], [.reminder]]) // a lone small one takes the row
+    @Test func laysOutTheBentoGrid() {
+        #expect(NotchWidget.rows([.meeting, .music, .reminder, .todo, .mac]) == [.wide(.meeting), .tall(.music, .reminder, .todo), .wide(.mac)])
+        #expect(NotchWidget.rows([.music, .todo]) == [.pair(.music, .todo)])
+        #expect(NotchWidget.rows([.todo, .mac, .reminder]) == [.wide(.todo), .wide(.mac), .wide(.reminder)]) // a lone small one takes the row
     }
 
     @Test func readsWhatAPlayerSays() {
@@ -20,5 +21,11 @@ struct NotchWidgetTests {
         let spotify = NowPlaying.parse("Song\nArtist\n10\n200000\nfalse", player: "Spotify", bundleID: "com.spotify.client")
         #expect(spotify?.duration == 200) // Spotify counts milliseconds
         #expect(NowPlaying.parse("", player: "Music", bundleID: "com.apple.Music") == nil) // stopped
+    }
+
+    @Test func picksASymbolFromTheHabitName() {
+        #expect(HabitWeek.symbol(for: "Drink water") == "drop.fill")
+        #expect(HabitWeek.symbol(for: "Morning Run") == "figure.run")
+        #expect(HabitWeek.symbol(for: "Call grandma") == "checkmark") // nothing matches
     }
 }

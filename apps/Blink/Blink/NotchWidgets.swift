@@ -3,16 +3,15 @@
 import BlinkKit
 import SwiftUI
 
-/// The Today tab's widgets (design: Widgets for the notch). One family: same corner, same label row, one big number,
-/// one picture of the data at the bottom. Wide ones take the row; two small ones share it. A widget with nothing to
-/// show stays out of the way.
+/// The Today tab's widgets (design: Widgets for the notch), laid out as a bento grid that fits without scrolling.
+/// One family: same corner, same label row. A widget with nothing to show stays out of the way. The habit summary
+/// lives at the top of the Habits tab instead.
 enum NotchWidget: String, CaseIterable, Identifiable {
-    case meeting, habits, music, todo, reminder, mac
+    case meeting, music, reminder, todo, mac
     var id: Self { self }
     var title: String {
         switch self {
         case .meeting: "Next meeting"
-        case .habits: "Habits"
         case .music: "Music"
         case .todo: "Next to-do"
         case .reminder: "Next reminder"
@@ -22,7 +21,6 @@ enum NotchWidget: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .meeting: "video.fill"
-        case .habits: "checkmark.circle.fill"
         case .music: "music.note"
         case .todo: "checkmark.square.fill"
         case .reminder: "bell.fill"
@@ -32,14 +30,14 @@ enum NotchWidget: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .meeting: .green
-        case .habits: .green
         case .music: .pink
         case .todo: .orange
         case .reminder: .orange
         case .mac: .indigo
         }
     }
-    var isSmall: Bool { self == .todo || self == .reminder }
+    /// Half-width tiles; the meeting and the Mac strip take a whole row.
+    var isSmall: Bool { self == .music || self == .todo || self == .reminder }
 
     /// Settings › Widgets: the shown ones in order, as "meeting,habits,…"; unknown names are ignored.
     static let key = "notch.widgets"
@@ -49,13 +47,31 @@ enum NotchWidget: String, CaseIterable, Identifiable {
         return raw.split(separator: ",").compactMap { NotchWidget(rawValue: String($0)) }.filter { seen.insert($0).inserted }
     }
 
-    /// Rows for the grid: a small widget pairs with the small one right after it, otherwise it takes the row alone.
-    static func rows(_ widgets: [NotchWidget]) -> [[NotchWidget]] {
-        var rows: [[NotchWidget]] = []
-        for widget in widgets {
-            if widget.isSmall, let last = rows.last, last.count == 1, last[0].isSmall { rows[rows.count - 1].append(widget) }
-            else { rows.append([widget]) }
+    /// One row of the bento grid: a whole row, two side by side, or one tall tile beside two stacked.
+    enum Row: Hashable {
+        case wide(NotchWidget)
+        case pair(NotchWidget, NotchWidget)
+        case tall(NotchWidget, NotchWidget, NotchWidget)
+    }
+
+    /// Small widgets next to each other fill the grid: three make a tall tile and two stacked, two sit side by side,
+    /// one alone takes the row.
+    static func rows(_ widgets: [NotchWidget]) -> [Row] {
+        var rows: [Row] = []
+        var small: [NotchWidget] = []
+        func flush() {
+            while !small.isEmpty {
+                switch small.count {
+                case 1: rows.append(.wide(small[0])); small.removeFirst()
+                case 2, 4: rows.append(.pair(small[0], small[1])); small.removeFirst(2)
+                default: rows.append(.tall(small[0], small[1], small[2])); small.removeFirst(3)
+                }
+            }
         }
+        for widget in widgets {
+            if widget.isSmall { small.append(widget) } else { flush(); rows.append(.wide(widget)) }
+        }
+        flush()
         return rows
     }
 }
@@ -89,7 +105,7 @@ struct NotchWidgetsView: View {
         NotchWidget.shown(raw).filter { widget in
             switch widget {
             case .meeting: nextMeeting != nil
-            case .habits, .mac: true
+            case .mac: true
             case .music: music != nil
             case .todo: !app.todos.isEmpty
             case .reminder: nextReminder != nil
@@ -98,34 +114,47 @@ struct NotchWidgetsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             ForEach(NotchWidget.rows(visible), id: \.self) { row in
-                HStack(spacing: 10) {
-                    ForEach(row) { widget($0) }
+                switch row {
+                case .wide(let one): widget(one)
+                case .pair(let a, let b):
+                    HStack(spacing: 8) { widget(a).frame(maxHeight: .infinity); widget(b).frame(maxHeight: .infinity) }
+                        .fixedSize(horizontal: false, vertical: true)
+                case .tall(let a, let b, let c):
+                    HStack(spacing: 8) {
+                        widget(a).frame(maxHeight: .infinity)
+                        VStack(spacing: 8) { widget(b); widget(c) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .task {
-            #if DEBUG
-            if let sample = SampleData.nowPlaying { music = sample; return }
-            #endif
             guard NotchWidget.shown(raw).contains(.music) else { return }
             while !Task.isCancelled {
-                music = NowPlaying.read()
+                music = await NowPlaying.current() ?? Self.sampleTrack // what's really playing wins over the demo track
                 try? await Task.sleep(for: .seconds(2))
             }
         }
+    }
+
+    private static var sampleTrack: NowPlaying? {
+        #if DEBUG
+        SampleData.nowPlaying
+        #else
+        nil
+        #endif
     }
 
     @ViewBuilder
     private func widget(_ widget: NotchWidget) -> some View {
         switch widget {
         case .meeting: if let nextMeeting { MeetingWidget(event: nextMeeting) }
-        case .habits: HabitsWidget(app: app)
-        case .music: if let track = music { MusicWidget(track: track) { music = NowPlaying.read() } }
+        case .music: if let track = music { MusicWidget(track: track) { music = await NowPlaying.current() } }
         case .todo: if let first = app.todos.first { TodoWidget(todo: first, count: app.todos.count) { Task { await app.complete(id: first.id) } } }
         case .reminder: if let nextReminder { ReminderWidget(app: app, todo: nextReminder) }
-        case .mac: MacHealthCard() // its dials are cards already
+        case .mac: MacHealthCard().widgetCard()
         }
     }
 }
@@ -147,8 +176,8 @@ private struct WidgetLabel: View {
 extension View {
     /// The widget surface: one radius and fill for the whole family.
     func widgetCard() -> some View {
-        padding(14)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+        padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(.white.opacity(0.07), in: .rect(cornerRadius: Tokens.Radius.tile, style: .continuous))
     }
 }
@@ -165,21 +194,22 @@ private struct MeetingWidget: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
             let now = Date.now
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     WidgetLabel(widget: .meeting, text: "\(event.url?.host()?.contains("meet.google") == true ? "Google Meet · " : "")\(event.start.formatted(date: .omitted, time: .shortened)) – \(event.end.formatted(date: .omitted, time: .shortened))")
                     Spacer()
                     if let url = event.url {
                         Button("Join") { NSWorkspace.shared.open(url) }
                             .buttonStyle(PressStyle()).font(.callout.weight(.semibold))
-                            .padding(.horizontal, 12).padding(.vertical, 4).background(.blue, in: .capsule)
+                            .padding(.horizontal, 12).padding(.vertical, 3).background(.blue, in: .capsule)
                     }
                 }
-                Text(event.title).font(.title3.weight(.bold)).lineLimit(1)
                 HStack(spacing: 8) {
                     Text(event.start <= now ? "Now" : until(event.start))
                         .font(.headline).foregroundStyle(.black)
-                        .padding(.horizontal, 10).padding(.vertical, 3).background(.white, in: .rect(cornerRadius: 8))
+                        .padding(.horizontal, 8).padding(.vertical, 2).background(.white, in: .rect(cornerRadius: 8))
+                    Text(event.title).font(.headline).lineLimit(1)
+                    Spacer(minLength: 4)
                     if !event.attendees.isEmpty {
                         Text(event.attendees.prefix(2).joined(separator: ", ") + (event.attendees.count > 2 ? " +\(event.attendees.count - 2)" : "") + " and you")
                             .font(.caption).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
@@ -192,120 +222,52 @@ private struct MeetingWidget: View {
     }
 }
 
-private struct HabitsWidget: View {
-    let app: AppModel
-    var body: some View {
-        if app.habits.isEmpty {
-            VStack(spacing: 4) {
-                Image(systemName: "plus").font(.headline).frame(width: 30, height: 30).background(.white.opacity(0.15), in: .circle)
-                Text("Add a habit").font(.headline)
-                Text("Type “habit drink water” in Habits").font(.caption).foregroundStyle(.white.opacity(0.55))
-            }
-            .frame(maxWidth: .infinity)
-            .widgetCard()
-        } else {
-            content.widgetCard()
-        }
-    }
-
-    private var content: some View {
-        let today = app.habits.filter { app.isScheduledToday($0) }
-        let done = today.filter { app.answerToday($0) == .done || app.answerToday($0) == .skipped }.count
-        let best = app.habits.map { app.progress($0).streak }.max() ?? 0
-        return HStack(alignment: .top, spacing: 14) {
-            if best > 0 {
-                VStack(spacing: 2) {
-                    Text("\(best)").font(.system(.title, design: .rounded).weight(.bold)).contentTransition(.numericText())
-                    Text(best == 1 ? "day run" : "days run").font(.caption2).foregroundStyle(.white.opacity(0.6))
-                }
-                .frame(width: 70, height: 70)
-                .background(Circle().stroke(.green, lineWidth: 4).padding(2))
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Best run \(best) days")
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("\(done)").font(.system(.title, design: .rounded).weight(.bold))
-                    Text("/ \(today.count) habits today").foregroundStyle(.white.opacity(0.6))
-                }
-                .accessibilityElement(children: .combine)
-                ProgressView(value: today.isEmpty ? 0 : Double(done) / Double(today.count)).tint(.white)
-                week
-            }
-        }
-    }
-
-    /// Mon–Sun: how much of each day's habits were kept (skips count), today outlined.
-    private var week: some View {
-        let cal = Calendar.current
-        let start = cal.dateInterval(of: .weekOfYear, for: app.habitToday)?.start ?? app.habitToday
-        return HStack(spacing: 0) {
-            ForEach(0..<7, id: \.self) { offset in
-                let day = cal.date(byAdding: .day, value: offset, to: start) ?? start
-                let weekday = cal.component(.weekday, from: day)
-                let due = app.habits.filter { $0.weekdays.contains(weekday) }
-                let key = HabitDay.key(day)
-                let kept = due.filter { [.done, .skipped].contains(app.habitAnswers[$0.id]?[key]) }.count
-                let share = due.isEmpty ? 0 : Double(kept) / Double(due.count)
-                VStack(spacing: 3) {
-                    ZStack {
-                        Circle().fill(.white.opacity(0.1))
-                        Circle().trim(from: 0, to: share).stroke(.green, style: .init(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
-                        if share >= 1 { Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(.green) }
-                    }
-                    .frame(width: 20, height: 20)
-                    Text(day.formatted(.dateTime.weekday(.narrow))).font(.caption2)
-                        .foregroundStyle(cal.isDate(day, inSameDayAs: app.habitToday) ? .white : .white.opacity(0.5))
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide))): \(kept) of \(due.count)")
-            }
-        }
-    }
-}
-
 private struct MusicWidget: View {
     let track: NowPlaying
-    let changed: () -> Void
+    let changed: () async -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                Image(systemName: "music.note").font(.title2).foregroundStyle(.white)
-                    .frame(width: 52, height: 52)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: "music.note").font(.headline).foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
                     .background(LinearGradient(colors: [.orange, .pink, .purple], startPoint: .topLeading, endPoint: .bottomTrailing),
-                                in: .rect(cornerRadius: 12))
+                                in: .rect(cornerRadius: 10))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    WidgetLabel(widget: .music, text: track.player)
+                VStack(alignment: .leading, spacing: 1) {
                     Text(track.title).font(.headline).lineLimit(1)
                     Text(track.artist).font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
                 }
-                Spacer(minLength: 0)
             }
-            ProgressView(value: track.duration > 0 ? min(1, track.position / track.duration) : 0).tint(.white)
+            Spacer(minLength: 0)
+            // A streamed song often has no length in Music: then just the controls, no bar or times.
+            let known = track.duration > 0
+            if known { ProgressView(value: min(1, track.position / track.duration)).tint(.white) }
             HStack {
-                Text(Duration.seconds(track.position).formatted(.time(pattern: .minuteSecond))).font(.caption.monospacedDigit())
+                if known { Text(Duration.seconds(track.position).formatted(.time(pattern: .minuteSecond))).font(.caption2.monospacedDigit()) }
                 Spacer()
                 control("backward.fill", "previous track", label: "Previous")
                 control(track.playing ? "pause.fill" : "play.fill", "playpause", label: track.playing ? "Pause" : "Play", big: true)
                 control("forward.fill", "next track", label: "Next")
                 Spacer()
-                Text("−" + Duration.seconds(max(0, track.duration - track.position)).formatted(.time(pattern: .minuteSecond)))
-                    .font(.caption.monospacedDigit())
+                if known {
+                    Text("−" + Duration.seconds(max(0, track.duration - track.position)).formatted(.time(pattern: .minuteSecond)))
+                        .font(.caption2.monospacedDigit())
+                }
             }
             .foregroundStyle(.white.opacity(0.8))
         }
         .widgetCard()
         .background(LinearGradient(colors: [.red.opacity(0.35), .clear], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: .rect(cornerRadius: Tokens.Radius.tile, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(track.player): \(track.title) by \(track.artist)")
     }
 
     private func control(_ symbol: String, _ command: String, label: String, big: Bool = false) -> some View {
-        Button { track.send(command); changed() } label: {
-            Image(systemName: symbol).font(big ? .title3 : .callout)
+        Button { Task { await track.send(command); await changed() } } label: {
+            Image(systemName: symbol).font(big ? .callout : .caption)
                 .foregroundStyle(big ? .black : .white)
-                .frame(width: big ? 38 : 30, height: big ? 38 : 30)
+                .frame(width: big ? 30 : 24, height: big ? 30 : 24)
                 .background(big ? .white : .clear, in: .circle)
                 .contentShape(.circle)
         }
@@ -319,26 +281,26 @@ private struct TodoWidget: View {
     let count: Int
     let complete: () -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                WidgetLabel(widget: .todo)
-                Spacer()
-                Text(count == 1 ? "1 open" : "\(count) open").font(.caption).foregroundStyle(.white.opacity(0.55))
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    WidgetLabel(widget: .todo)
+                    Spacer()
+                    Text("\(count) open").font(.caption2).foregroundStyle(.white.opacity(0.5))
+                }
+                Text(todo.title).font(.callout.weight(.semibold)).lineLimit(1)
+                if let due = todo.due {
+                    Text(due < .now ? "Overdue" : due.formatted(.dateTime.weekday(.abbreviated).hour().minute()))
+                        .font(.caption2).foregroundStyle(due < .now ? .orange : .white.opacity(0.55))
+                }
             }
-            Text(todo.title).font(.headline).lineLimit(2)
-            if let due = todo.due {
-                Text(due < .now ? "Overdue" : due.formatted(.dateTime.weekday(.abbreviated).hour().minute()))
-                    .font(.caption).foregroundStyle(due < .now ? .orange : .white.opacity(0.55))
-            }
-            Spacer(minLength: 0)
             Button(action: complete) {
-                Text("Complete").font(.callout.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6)
-                    .background(.white.opacity(0.12), in: .rect(cornerRadius: 10))
+                Image(systemName: "checkmark").font(.callout.weight(.bold)).frame(width: 30, height: 30)
+                    .background(.white.opacity(0.14), in: .circle)
             }
             .buttonStyle(PressStyle())
             .accessibilityLabel("Complete \(todo.title)")
         }
-        .frame(minHeight: 120, alignment: .top)
         .widgetCard()
     }
 }
@@ -348,34 +310,28 @@ private struct ReminderWidget: View {
     let todo: TodoEntry
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center, spacing: 8) {
-                    Text(todo.due.map(until) ?? "")
-                        .font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit()
-                        .padding(.horizontal, 8).padding(.vertical, 2).background(.white.opacity(0.12), in: .rect(cornerRadius: 8))
-                    VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
                         Text("REMIND").font(.caption2.weight(.bold)).foregroundStyle(.orange)
-                        Text("at \(todo.due?.formatted(date: .omitted, time: .shortened) ?? "")").font(.caption2).foregroundStyle(.white.opacity(0.6))
+                        Text("in \(todo.due.map(until) ?? "") · \(todo.due?.formatted(date: .omitted, time: .shortened) ?? "")")
+                            .font(.caption2).foregroundStyle(.white.opacity(0.6))
                     }
+                    Text(todo.title).font(.callout.weight(.semibold)).lineLimit(1)
                 }
-                Text("→ \(todo.title)").font(.headline).lineLimit(2)
                 Spacer(minLength: 0)
-                HStack(spacing: 6) {
-                    Button { Task { await app.complete(id: todo.id) } } label: {
-                        Text("Done").font(.callout.weight(.semibold)).foregroundStyle(.black).frame(maxWidth: .infinity).padding(.vertical, 6)
-                            .background(.white, in: .rect(cornerRadius: 10))
-                    }
-                    .accessibilityLabel("Done: \(todo.title)")
-                    Button { Task { await app.moveLater(id: todo.id, to: (todo.due ?? .now).addingTimeInterval(3600)) } } label: {
-                        Text("In 1 hour").font(.callout.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6)
-                            .background(.white.opacity(0.12), in: .rect(cornerRadius: 10))
-                    }
-                    .accessibilityLabel("Remind me in 1 hour")
+                Button { Task { await app.moveLater(id: todo.id, to: (todo.due ?? .now).addingTimeInterval(3600)) } } label: {
+                    Text("1 h").font(.caption.weight(.semibold)).frame(width: 30, height: 30).background(.white.opacity(0.14), in: .circle)
                 }
-                .buttonStyle(PressStyle())
+                .accessibilityLabel("Remind me in 1 hour")
+                Button { Task { await app.complete(id: todo.id) } } label: {
+                    Image(systemName: "checkmark").font(.callout.weight(.bold)).foregroundStyle(.black)
+                        .frame(width: 30, height: 30).background(.white, in: .circle)
+                }
+                .accessibilityLabel("Done: \(todo.title)")
             }
+            .buttonStyle(PressStyle())
         }
-        .frame(minHeight: 120, alignment: .top)
         .widgetCard()
     }
 }

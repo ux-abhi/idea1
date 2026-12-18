@@ -307,43 +307,133 @@ private struct NotesPage: View {
     }
 }
 
+/// Habits as a week of checkboxes (the owner's design): one row per habit, a box per day, days kept in a row joined by
+/// a line. Click a box to tick it or clear it; right-click for Not today or Skip (§36.2: skips never break a run).
 private struct HabitsPage: View {
     let app: AppModel
     var body: some View {
         VStack(spacing: 10) {
             TabAddField(prompt: "Add a habit, like “Drink water”") { name in Task { await app.addHabit(name) } }
+            if app.habits.isEmpty {
+                EmptyLine(text: "No habits yet. Add one above, and tick it off each day.")
+            } else {
+                HabitWeek(app: app)
+            }
+        }
+    }
+}
+
+struct HabitWeek: View {
+    let app: AppModel
+    private static let tints: [Color] = [.orange, .blue, .green, .purple, .pink, .teal, .yellow, .mint]
+
+    private var days: [Date] {
+        let cal = Calendar.current
+        let start = cal.dateInterval(of: .weekOfYear, for: app.habitToday)?.start ?? app.habitToday
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 0) {
+                Text(range).font(.headline).foregroundStyle(.white.opacity(0.6))
+                Spacer(minLength: 8)
+                ForEach(days, id: \.self) { day in
+                    Text(day.formatted(.dateTime.weekday(.narrow))).font(.caption.weight(.semibold))
+                        .foregroundStyle(Calendar.current.isDate(day, inSameDayAs: app.habitToday) ? .white : .white.opacity(0.45))
+                        .frame(width: Self.cell)
+                }
+            }
+            .accessibilityHidden(true)
             ScrollView {
                 VStack(spacing: 6) {
-                    let today = app.habits.filter { app.isScheduledToday($0) }
-                    if today.isEmpty { EmptyLine(text: "No habits for today. Add one above.") }
-                    ForEach(today) { habit in
-                        let answer = app.answerToday(habit)
-                        let progress = app.progress(habit)
-                        Row(title: habit.name, detail: progress.kept > 0 ? "kept \(progress.kept) of \(progress.of)" : nil) {
-                            HStack(spacing: 6) {
-                                answerButton("Done", .done, current: answer, tint: .green, habit: habit)
-                                answerButton("Not today", .notToday, current: answer, tint: .white, habit: habit)
-                                answerButton("Skip", .skipped, current: answer, tint: .white, habit: habit)
-                            }
-                        }
+                    ForEach(Array(app.habits.enumerated()), id: \.element.id) { index, habit in
+                        row(habit, tint: Self.tints[index % Self.tints.count])
                     }
                 }
             }
-                .frame(maxHeight: tabListHeight)
-                .fixedSize(horizontal: false, vertical: true)
+            .scrollIndicators(.automatic)
+            .frame(maxHeight: tabListHeight - 30)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .background(.white.opacity(0.07), in: .rect(cornerRadius: Tokens.Radius.tile, style: .continuous))
+    }
+
+    private static let cell: CGFloat = 32
+
+    /// "15 – 21 Dec", or "29 Dec – 4 Jan" across months.
+    private var range: String {
+        guard let first = days.first, let last = days.last else { return "" }
+        let sameMonth = Calendar.current.isDate(first, equalTo: last, toGranularity: .month)
+        return "\(first.formatted(sameMonth ? .dateTime.day() : .dateTime.day().month(.abbreviated))) – \(last.formatted(.dateTime.day().month(.abbreviated)))"
+    }
+
+    private func row(_ habit: Habit, tint: Color) -> some View {
+        let answers = days.map { app.habitAnswers[habit.id]?[HabitDay.key($0)] }
+        return HStack(spacing: 0) {
+            Image(systemName: HabitWeek.symbol(for: habit.name)).font(.callout).foregroundStyle(tint)
+                .frame(width: 28, height: 28).background(tint.opacity(0.2), in: .rect(cornerRadius: 8))
+                .accessibilityHidden(true)
+            Text(habit.name).font(.body.weight(.medium)).lineLimit(1).padding(.leading, 10)
+            Spacer(minLength: 8)
+            ForEach(Array(days.enumerated()), id: \.offset) { i, day in
+                box(habit, day: day, answer: answers[i], tint: tint,
+                    joinLeft: i > 0 && answers[i] == .done && answers[i - 1] == .done,
+                    joinRight: i < 6 && answers[i] == .done && answers[i + 1] == .done)
+            }
         }
     }
 
-    /// Answering the same again clears it (§36.2: no guilt, easy to undo).
-    private func answerButton(_ title: String, _ value: HabitAnswer, current: HabitAnswer?, tint: Color, habit: Habit) -> some View {
-        let on = current == value
-        return Button(title) { Task { await app.answer(habit, on ? nil : value) } }
+    private func box(_ habit: Habit, day: Date, answer: HabitAnswer?, tint: Color, joinLeft: Bool, joinRight: Bool) -> some View {
+        let cal = Calendar.current
+        let scheduled = habit.weekdays.contains(cal.component(.weekday, from: day))
+        let open = scheduled && cal.startOfDay(for: day) <= cal.startOfDay(for: app.habitToday) && habit.canAnswer(day)
+        let name = "\(habit.name), \(day.formatted(.dateTime.weekday(.wide)))"
+        return ZStack {
+            HStack(spacing: 0) { // the line joining days kept in a row
+                Rectangle().fill(joinLeft ? tint : .clear).frame(height: 3)
+                Rectangle().fill(joinRight ? tint : .clear).frame(height: 3)
+            }
+            Button {
+                Task { await app.answer(habit, answer == .done ? nil : .done, on: day) }
+            } label: {
+                ZStack {
+                    Circle().fill(answer == .done ? tint : tint.opacity(open ? 0.25 : 0.1))
+                    switch answer {
+                    case .done: Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(.white)
+                    case .skipped, .notToday: Image(systemName: "minus").font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.6))
+                    case nil: EmptyView()
+                    }
+                }
+                .frame(width: 24, height: 24)
+                .contentShape(.circle)
+            }
             .buttonStyle(PressStyle())
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(on ? tint.opacity(tint == .white ? 0.3 : 0.85) : .white.opacity(0.08), in: .capsule)
-            .foregroundStyle(on && tint == .green ? .black : .white)
-            .accessibilityAddTraits(on ? .isSelected : [])
+            .disabled(!open)
+            .contextMenu {
+                Button("Not today") { Task { await app.answer(habit, .notToday, on: day) } }
+                Button("Skip") { Task { await app.answer(habit, .skipped, on: day) } }
+                if answer != nil { Button("Clear") { Task { await app.answer(habit, nil, on: day) } } }
+            }
+            .accessibilityLabel(name)
+            .accessibilityValue(answer == .done ? "Done" : answer == .skipped ? "Skipped" : answer == .notToday ? "Not today" : scheduled ? "Not done" : "Rest day")
+            .accessibilityAddTraits(answer == .done ? .isSelected : [])
+        }
+        .frame(width: Self.cell, height: 28)
+        .opacity(scheduled ? 1 : 0.35)
+    }
+
+    /// A symbol from the habit's name; a plain check when nothing matches.
+    static func symbol(for name: String) -> String {
+        let n = name.lowercased()
+        let map: [(String, String)] = [("water", "drop.fill"), ("drink", "drop.fill"), ("read", "book.fill"), ("book", "book.fill"),
+                                       ("run", "figure.run"), ("walk", "figure.walk"), ("gym", "dumbbell.fill"), ("workout", "dumbbell.fill"),
+                                       ("stretch", "figure.flexibility"), ("yoga", "figure.yoga"), ("meditat", "brain.head.profile"),
+                                       ("wake", "alarm.fill"), ("sleep", "bed.double.fill"), ("shower", "snowflake"), ("journal", "pencil"),
+                                       ("write", "pencil"), ("floss", "mouth.fill"), ("teeth", "mouth.fill"), ("vitamin", "pills.fill"),
+                                       ("code", "chevron.left.forwardslash.chevron.right"), ("guitar", "guitars.fill"), ("piano", "pianokeys")]
+        return map.first { n.contains($0.0) }?.1 ?? "checkmark"
     }
 }
 
