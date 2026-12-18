@@ -43,7 +43,7 @@ export default function InstallPage() {
         <p>To check that your copy is exactly the one we published, open Terminal and run:</p>
         <p><code>shasum -a 256 ~/Downloads/Blink-for-Users.dmg</code></p>
         <p>The result should match this line:</p>
-        <p><code id="dmg-sha">89130dc1fe1eeddc6ef4da503b9cc6648358eaa3a83ca4a6827ce19ab721a001</code></p>
+        <p><code id="dmg-sha">84eb90f108316d36ccfbdee5245bcc8ec13617a22a249a638e208f1ce61c51b8</code></p>
 
         <h2>Remove Blink</h2>
         <p>Quit Blink for Users and move it from Applications to the Trash. Your to-dos and notes stay in Apple Reminders and Notes.</p>
