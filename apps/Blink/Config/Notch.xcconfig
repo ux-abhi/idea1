@@ -12,3 +12,6 @@ CODE_SIGN_ENTITLEMENTS[sdk=macosx*] = Config/BlinkNotch-macOS.entitlements
 INFOPLIST_KEY_NSAppleEventsUsageDescription = Blink keeps your notes in Apple Notes, and shows what Music or Spotify is playing in the notch.
 INFOPLIST_KEY_NSLocationUsageDescription = Blink shows the weather where you are in the notch. It only needs your approximate location.
 INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = Blink shows the weather where you are in the notch. It only needs your approximate location.
+// Blink for Users ships on its own version; the owner's Blink keeps Base.xcconfig's.
+MARKETING_VERSION = 0.2
+CURRENT_PROJECT_VERSION = 2
