@@ -612,7 +612,16 @@ private struct TimerStrip: View {
 private struct TimerPage: View {
     let app: AppModel
     @AppStorage("timer.customMinutes") private var minutes = 20
+    /// What's in the ring's box: digits only, up to 3; empty shows a faint 0 and Start waits.
+    @State private var entry: String
     @FocusState private var typing: Bool
+    private var typed: Int? { Int(entry).flatMap { $0 > 0 ? min($0, 240) : nil } }
+
+    init(app: AppModel) {
+        self.app = app
+        let saved = UserDefaults.standard.integer(forKey: "timer.customMinutes")
+        _entry = State(initialValue: (1...240).contains(saved) ? String(saved) : "20") // the last one used, else 20
+    }
 
     var body: some View {
         if let timer = app.timer {
@@ -627,16 +636,27 @@ private struct TimerPage: View {
     private var setUp: some View {
         HStack(spacing: 22) {
             ZStack {
-                TimerDial(lit: Double(min(minutes, 60)) / 60, tint: .orange)
+                TimerDial(lit: Double(min(typed ?? 0, 60)) / 60, tint: .orange)
                 VStack(spacing: 0) {
-                    TextField("Minutes", value: $minutes, format: .number)
+                    TextField("", text: $entry)
                         .textFieldStyle(.plain)
                         .font(.system(size: 40, weight: .semibold, design: .rounded).monospacedDigit())
                         .multilineTextAlignment(.center)
                         .frame(width: 96)
+                        // macOS doesn't centre a field's placeholder, so the faint 0 is drawn here, centred.
+                        .background {
+                            if entry.isEmpty {
+                                Text("0").font(.system(size: 40, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.25)).allowsHitTesting(false)
+                            }
+                        }
                         .focused($typing)
                         .onSubmit(start)
-                        .onChange(of: minutes) { _, new in if new < 1 || new > 240 { minutes = min(max(new, 1), 240) } }
+                        .onChange(of: entry) { _, new in
+                            let digits = String(new.filter(\.isWholeNumber).prefix(3))
+                            if digits != new { entry = digits }
+                            if let typed { minutes = typed }
+                        }
                         .accessibilityLabel("Minutes")
                     Text("min").font(.callout).foregroundStyle(.white.opacity(0.5))
                 }
@@ -649,7 +669,7 @@ private struct TimerPage: View {
                 Text("Set a timer").font(.headline)
                 HStack(spacing: 8) {
                     ForEach([5, 10, 15, 30, 60], id: \.self) { m in
-                        chip("\(m)", on: minutes == m) { minutes = m }
+                        chip("\(m)", on: typed == m) { entry = String(m) }
                     }
                 }
                 HStack(spacing: 8) {
@@ -660,6 +680,8 @@ private struct TimerPage: View {
                     }
                     .buttonStyle(PressStyle())
                     .keyboardShortcut(.defaultAction)
+                    .disabled(typed == nil)
+                    .opacity(typed == nil ? 0.4 : 1)
                     chip("Focus 25", on: false) { app.startFocus() }
                 }
             }
@@ -705,8 +727,9 @@ private struct TimerPage: View {
     }
 
     private func start() {
+        guard let typed else { return }
         typing = false
-        app.startTimer(minutes: Double(min(max(minutes, 1), 240)))
+        app.startTimer(minutes: Double(typed))
     }
 
     private func chip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
