@@ -374,6 +374,15 @@ private struct HabitsPage: View {
 }
 
 struct HabitWeek: View {
+    /// A click on a day goes round: not answered (✕ once it's past) → done → skipped (–) → not answered.
+    static func next(after answer: HabitAnswer?) -> HabitAnswer? {
+        switch answer {
+        case nil: .done
+        case .done: .skipped
+        case .skipped, .notToday: nil
+        }
+    }
+
     @Environment(\.tabListShrink) private var shrink
     let app: AppModel
     /// The emoji someone picked per habit, as JSON (habit id → emoji); a habit without one shows its first letter.
@@ -459,7 +468,8 @@ struct HabitWeek: View {
     private func box(_ habit: Habit, day: Date, answer: HabitAnswer?, tint: Color, joinLeft: Bool, joinRight: Bool) -> some View {
         let cal = Calendar.current
         let scheduled = habit.weekdays.contains(cal.component(.weekday, from: day))
-        let open = scheduled && cal.startOfDay(for: day) <= cal.startOfDay(for: app.habitToday) && habit.canAnswer(day)
+        let open = scheduled && cal.startOfDay(for: day) <= cal.startOfDay(for: app.habitToday) && habit.canAnswer(day, fromWeekStart: true)
+        let missed = open && answer == nil && cal.startOfDay(for: day) < cal.startOfDay(for: app.habitToday)
         let name = "\(habit.name), \(day.formatted(.dateTime.weekday(.wide)))"
         return ZStack {
             HStack(spacing: 0) { // the line joining days kept in a row
@@ -467,7 +477,7 @@ struct HabitWeek: View {
                 Rectangle().fill(joinRight ? tint : .clear).frame(height: 2)
             }
             Button {
-                Task { await app.answer(habit, answer == .done ? nil : .done, on: day) }
+                Task { await app.answer(habit, Self.next(after: answer), on: day) }
             } label: {
                 // A glass block: faded until kept, then filled with the habit's colour and a check.
                 let done = answer == .done
@@ -484,6 +494,7 @@ struct HabitWeek: View {
                     .overlay {
                         switch answer {
                         case .skipped, .notToday: Image(systemName: "minus").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                        case nil where missed: Image(systemName: "xmark").font(.system(size: 7, weight: .bold)).foregroundStyle(.white.opacity(0.35))
                         case .done, nil: EmptyView() // kept is just the filled box
                         }
                     }
@@ -499,7 +510,7 @@ struct HabitWeek: View {
                 if answer != nil { Button("Clear") { Task { await app.answer(habit, nil, on: day) } } }
             }
             .accessibilityLabel(name)
-            .accessibilityValue(answer == .done ? "Done" : answer == .skipped ? "Skipped" : answer == .notToday ? "Not today" : scheduled ? "Not done" : "Rest day")
+            .accessibilityValue(answer == .done ? "Done" : answer == .skipped ? "Skipped" : answer == .notToday ? "Not today" : missed ? "Missed" : scheduled ? "Not done" : "Rest day")
             .accessibilityAddTraits(answer == .done ? .isSelected : [])
         }
         .frame(width: Self.cell, height: 28)
@@ -681,9 +692,10 @@ private struct HabitHistoryView: View {
         let a = answer(day)
         let done = a == .done
         let today = cal.isDate(day, inSameDayAs: app.habitToday)
+        let missed = open && a == nil && !today
         return Button {
             guard let habit else { return }
-            Task { await app.answer(habit, done ? nil : .done, on: day) }
+            Task { await app.answer(habit, HabitWeek.next(after: a), on: day) }
         } label: {
             VStack(spacing: 5) {
                 ZStack {
@@ -693,6 +705,8 @@ private struct HabitHistoryView: View {
                         Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(.white)
                     } else if a == .skipped || a == .notToday {
                         Image(systemName: "minus").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    } else if missed {
+                        Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
                     }
                 }
                 Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.caption)
@@ -703,7 +717,7 @@ private struct HabitHistoryView: View {
         .buttonStyle(.plain)
         .disabled(!open)
         .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-        .accessibilityValue(done ? "Done" : a == .skipped ? "Skipped" : a == .notToday ? "Not today" : open ? "Not done" : "Not due")
+        .accessibilityValue(done ? "Done" : a == .skipped ? "Skipped" : a == .notToday ? "Not today" : missed ? "Missed" : open ? "Not done" : "Not due")
     }
 
     /// The habit shown: the one picked, else the first.
@@ -717,7 +731,7 @@ private struct HabitHistoryView: View {
     /// Due that day: on one of its weekdays, not before it was made, not in the future.
     private func due(_ day: Date) -> Bool {
         guard let habit, cal.startOfDay(for: day) <= cal.startOfDay(for: app.habitToday) else { return false }
-        return habit.weekdays.contains(cal.component(.weekday, from: day)) && habit.canAnswer(day, calendar: cal)
+        return habit.weekdays.contains(cal.component(.weekday, from: day)) && habit.canAnswer(day, fromWeekStart: true, calendar: cal)
     }
 
     private func fill(_ day: Date) -> Color {
@@ -749,10 +763,15 @@ private struct HabitHistoryView: View {
                 let done = answer(day) == .done
                 Button {
                     guard let habit else { return }
-                    Task { await app.answer(habit, done ? nil : .done, on: day) }
+                    Task { await app.answer(habit, HabitWeek.next(after: answer(day)), on: day) }
                 } label: {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(fill(day))
+                        .overlay(alignment: .bottomTrailing) { // – skipped, ✕ missed
+                            let a = answer(day)
+                            let mark = a == .skipped || a == .notToday ? "minus" : open && a == nil && !today ? "xmark" : nil
+                            if let mark { Image(systemName: mark).font(.system(size: 7, weight: .bold)).foregroundStyle(.tertiary).padding(4) }
+                        }
                         .overlay {
                             Text(day.formatted(.dateTime.day())).font(.callout.weight(today || done ? .bold : .regular)).monospacedDigit()
                                 .foregroundStyle(done ? .white : open ? .primary : .secondary)

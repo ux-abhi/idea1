@@ -433,6 +433,10 @@ extension Tokens {
         let habit = Habit(id: "h", name: "Run", createdAt: made)
         #expect(habit.canAnswer(cal.date(byAdding: .day, value: -1, to: made)!))
         #expect(!habit.canAnswer(cal.date(byAdding: .day, value: -2, to: made)!))
+        // Blink for Users: the whole week it was made in (and the day before it), never earlier.
+        let weekStart = cal.dateInterval(of: .weekOfYear, for: made)!.start
+        #expect(habit.canAnswer(weekStart, fromWeekStart: true, calendar: cal))
+        #expect(!habit.canAnswer(cal.date(byAdding: .day, value: -2, to: weekStart)!, fromWeekStart: true, calendar: cal))
     }
 
     @Test func monthsStepAcrossTheYear() {

@@ -85,9 +85,12 @@ public struct HabitProgress: Equatable, Sendable {
 extension Habit {
     /// Days that can be answered: from the day before it was made (habit days start at wake time), never earlier,
     /// since answers before that aren't loaded and would move the streak around after a relaunch.
-    public func canAnswer(_ day: Date, calendar: Calendar = .current) -> Bool {
-        let first = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: createdAt)) ?? createdAt
-        return calendar.startOfDay(for: day) >= first
+    /// `fromWeekStart` (Blink for Users, where every answer is on the Mac): from the start of the week it was made, so
+    /// the days earlier that week can still be ticked or marked.
+    public func canAnswer(_ day: Date, fromWeekStart: Bool = false, calendar: Calendar = .current) -> Bool {
+        let dayBefore = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: createdAt)) ?? createdAt
+        let weekStart = calendar.dateInterval(of: .weekOfYear, for: createdAt)?.start ?? dayBefore
+        return calendar.startOfDay(for: day) >= (fromWeekStart ? min(weekStart, dayBefore) : dayBefore)
     }
 
     /// Streak rules (§36.2): rest days and skips never break it; one missed day per week is forgiven

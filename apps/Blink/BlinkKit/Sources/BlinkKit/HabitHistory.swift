@@ -12,7 +12,7 @@ public enum HabitHistory {
         while day < interval.end, day <= last {
             let answer = answers[HabitDay.key(day, calendar: calendar)]
             let isToday = calendar.isDate(day, inSameDayAs: today)
-            if habit.weekdays.contains(calendar.component(.weekday, from: day)), habit.canAnswer(day, calendar: calendar),
+            if habit.weekdays.contains(calendar.component(.weekday, from: day)), habit.canAnswer(day, fromWeekStart: true, calendar: calendar),
                answer != .skipped, answer != .notToday, answer == .done || !isToday {
                 counted += 1
                 if answer == .done { kept += 1 }
