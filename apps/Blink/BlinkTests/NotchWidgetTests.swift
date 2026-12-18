@@ -23,9 +23,11 @@ struct NotchWidgetTests {
         #expect(NowPlaying.parse("", player: "Music", bundleID: "com.apple.Music") == nil) // stopped
     }
 
-    @Test func picksASymbolFromTheHabitName() {
-        #expect(HabitWeek.symbol(for: "Drink water") == "drop.fill")
-        #expect(HabitWeek.symbol(for: "Morning Run") == "figure.run")
-        #expect(HabitWeek.symbol(for: "Call grandma") == "checkmark") // nothing matches
+    @Test func showsTheFirstLetterOrThePickedEmoji() {
+        #expect(HabitWeek.letter("  drink water") == "D")
+        #expect(HabitWeek.letter("") == "•")
+        let raw = HabitWeek.raw(["h1": "💧"])
+        #expect(HabitWeek.icons(raw)["h1"] == "💧")
+        #expect(HabitWeek.icons("not json").isEmpty)
     }
 }

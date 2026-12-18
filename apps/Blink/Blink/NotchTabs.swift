@@ -325,6 +325,9 @@ private struct HabitsPage: View {
 
 struct HabitWeek: View {
     let app: AppModel
+    /// The emoji someone picked per habit, as JSON (habit id → emoji); a habit without one shows its first letter.
+    @AppStorage("habits.icons") private var iconsRaw = ""
+    @State private var editingIcon: String?
     private static let tints: [Color] = [.orange, .blue, .green, .purple, .pink, .teal, .yellow, .mint]
 
     private var days: [Date] {
@@ -372,9 +375,7 @@ struct HabitWeek: View {
     private func row(_ habit: Habit, tint: Color) -> some View {
         let answers = days.map { app.habitAnswers[habit.id]?[HabitDay.key($0)] }
         return HStack(spacing: 0) {
-            Image(systemName: HabitWeek.symbol(for: habit.name)).font(.callout).foregroundStyle(tint)
-                .frame(width: 28, height: 28).background(tint.opacity(0.2), in: .rect(cornerRadius: 8))
-                .accessibilityHidden(true)
+            icon(habit, tint: tint)
             Text(habit.name).font(.body.weight(.medium)).lineLimit(1).padding(.leading, 10)
             Spacer(minLength: 8)
             ForEach(Array(days.enumerated()), id: \.offset) { i, day in
@@ -398,16 +399,28 @@ struct HabitWeek: View {
             Button {
                 Task { await app.answer(habit, answer == .done ? nil : .done, on: day) }
             } label: {
-                ZStack {
-                    Circle().fill(answer == .done ? tint : tint.opacity(open ? 0.25 : 0.1))
-                    switch answer {
-                    case .done: Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(.white)
-                    case .skipped, .notToday: Image(systemName: "minus").font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.6))
-                    case nil: EmptyView()
+                // A glass block: faded until kept, then filled with the habit's colour and a check.
+                let done = answer == .done
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(done ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(tint.opacity(open ? 0.18 : 0.08)))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(LinearGradient(colors: [.white.opacity(done ? 0.35 : 0.12), .clear], startPoint: .top, endPoint: .center))
                     }
-                }
-                .frame(width: 24, height: 24)
-                .contentShape(.circle)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(.white.opacity(done ? 0.35 : 0.1), lineWidth: 0.5)
+                    }
+                    .overlay {
+                        switch answer {
+                        case .done: Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(.white)
+                        case .skipped, .notToday: Image(systemName: "minus").font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.5))
+                        case nil: EmptyView()
+                        }
+                    }
+                    .shadow(color: done ? tint.opacity(0.45) : .clear, radius: 4)
+                    .frame(width: 24, height: 24)
+                    .contentShape(.rect)
             }
             .buttonStyle(PressStyle())
             .disabled(!open)
@@ -424,16 +437,67 @@ struct HabitWeek: View {
         .opacity(scheduled ? 1 : 0.35)
     }
 
-    /// A symbol from the habit's name; a plain check when nothing matches.
-    static func symbol(for name: String) -> String {
-        let n = name.lowercased()
-        let map: [(String, String)] = [("water", "drop.fill"), ("drink", "drop.fill"), ("read", "book.fill"), ("book", "book.fill"),
-                                       ("run", "figure.run"), ("walk", "figure.walk"), ("gym", "dumbbell.fill"), ("workout", "dumbbell.fill"),
-                                       ("stretch", "figure.flexibility"), ("yoga", "figure.yoga"), ("meditat", "brain.head.profile"),
-                                       ("wake", "alarm.fill"), ("sleep", "bed.double.fill"), ("shower", "snowflake"), ("journal", "pencil"),
-                                       ("write", "pencil"), ("floss", "mouth.fill"), ("teeth", "mouth.fill"), ("vitamin", "pills.fill"),
-                                       ("code", "chevron.left.forwardslash.chevron.right"), ("guitar", "guitars.fill"), ("piano", "pianokeys")]
-        return map.first { n.contains($0.0) }?.1 ?? "checkmark"
+    /// The habit's emoji, or the first letter of its name. Click it to pick an emoji.
+    private func icon(_ habit: Habit, tint: Color) -> some View {
+        let emoji = Self.icons(iconsRaw)[habit.id]
+        return Button { editingIcon = habit.id } label: {
+            Text(emoji ?? Self.letter(habit.name))
+                .font(emoji == nil ? .callout.weight(.bold) : .title3)
+                .foregroundStyle(tint)
+                .frame(width: 28, height: 28)
+                .background(tint.opacity(0.2), in: .rect(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("Icon for \(habit.name)")
+        .accessibilityHint("Pick an emoji")
+        .popover(isPresented: Binding(get: { editingIcon == habit.id }, set: { if !$0 { editingIcon = nil } })) {
+            IconEditor(current: emoji) { picked in
+                var icons = Self.icons(iconsRaw)
+                icons[habit.id] = picked
+                iconsRaw = Self.raw(icons)
+            }
+        }
+    }
+
+    /// The first letter, capitalised ("Drink water" → "D").
+    static func letter(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "•"
+    }
+
+    static func icons(_ raw: String) -> [String: String] {
+        (try? JSONDecoder().decode([String: String].self, from: Data(raw.utf8))) ?? [:]
+    }
+
+    static func raw(_ icons: [String: String]) -> String {
+        (try? JSONEncoder().encode(icons)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+}
+
+/// Type or pick one emoji (⌃⌘Space opens the picker); Use Letter goes back to the first letter.
+private struct IconEditor: View {
+    let current: String?
+    let save: (String?) -> Void
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Habit icon").font(.headline)
+            HStack {
+                TextField("Emoji", text: $text)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 70)
+                    .focused($focused)
+                    .onChange(of: text) { _, new in
+                        // Keep one character: the emoji just typed or picked.
+                        if let last = new.last { let one = String(last); if one != text { text = one }; save(one) }
+                    }
+                Button("Emoji…") { focused = true; NSApp.orderFrontCharacterPalette(nil) }
+            }
+            Button("Use Letter") { text = ""; save(nil) }
+        }
+        .padding(14)
+        .onAppear { text = current ?? ""; focused = true }
     }
 }
 
