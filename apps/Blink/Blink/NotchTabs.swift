@@ -607,38 +607,139 @@ private struct TimerStrip: View {
     }
 }
 
+/// The Timer tab, after the widget board's dial: a full ring of ticks with the minutes typed in its middle and Start
+/// beside it; while running, the ring empties as time goes, with pause, +5 and stop.
 private struct TimerPage: View {
     let app: AppModel
+    @AppStorage("timer.customMinutes") private var minutes = 20
+    @FocusState private var typing: Bool
+
     var body: some View {
-        if app.timer != nil || app.finishedTimer != nil {
+        if let timer = app.timer {
+            running(timer)
+        } else if app.finishedTimer != nil {
             TimerCard(app: app)
         } else {
+            setUp
+        }
+    }
+
+    private var setUp: some View {
+        HStack(spacing: 22) {
+            ZStack {
+                TimerDial(lit: Double(min(minutes, 60)) / 60, tint: .orange)
+                VStack(spacing: 0) {
+                    TextField("Minutes", value: $minutes, format: .number)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 40, weight: .semibold, design: .rounded).monospacedDigit())
+                        .multilineTextAlignment(.center)
+                        .frame(width: 96)
+                        .focused($typing)
+                        .onSubmit(start)
+                        .onChange(of: minutes) { _, new in if new < 1 || new > 240 { minutes = min(max(new, 1), 240) } }
+                        .accessibilityLabel("Minutes")
+                    Text("min").font(.callout).foregroundStyle(.white.opacity(0.5))
+                }
+            }
+            .frame(width: 160, height: 160)
+            .contentShape(.circle)
+            .onTapGesture { typing = true }
+
             VStack(alignment: .leading, spacing: 12) {
-                Text("Start a timer").font(.headline)
+                Text("Set a timer").font(.headline)
                 HStack(spacing: 8) {
-                    chip("Focus 25") { app.startFocus() }
-                    ForEach([5, 10, 15, 30, 60], id: \.self) { m in chip("\(m) min") { app.startTimer(minutes: Double(m)) } }
+                    ForEach([5, 10, 15, 30, 60], id: \.self) { m in
+                        chip("\(m)", on: minutes == m) { minutes = m }
+                    }
                 }
-                HStack(spacing: 10) {
-                    Stepper("\(minutes) min", value: $minutes, in: 1...240, step: minutes < 10 ? 1 : 5)
-                        .monospacedDigit()
-                    chip("Start") { app.startTimer(minutes: Double(minutes)) }
+                HStack(spacing: 8) {
+                    Button(action: start) {
+                        Label("Start", systemImage: "play.fill").font(.callout.weight(.semibold))
+                            .padding(.horizontal, 18).padding(.vertical, 8)
+                            .foregroundStyle(.black).background(.white, in: .capsule)
+                    }
+                    .buttonStyle(PressStyle())
+                    .keyboardShortcut(.defaultAction)
+                    chip("Focus 25", on: false) { app.startFocus() }
                 }
-                .font(.callout)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    @AppStorage("timer.customMinutes") private var minutes = 20
+    private func running(_ timer: FocusTimer) -> some View {
+        HStack(spacing: 22) {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let left = timer.remaining(now: context.date)
+                ZStack {
+                    TimerDial(lit: timer.duration > 0 ? left / timer.duration : 0,
+                              tint: left <= 60 && !timer.isPaused ? .orange : timer.kind == .focus ? .mint : .cyan)
+                    VStack(spacing: 2) {
+                        Text(FocusTimer.clock(left))
+                            .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
+                            .contentTransition(.numericText(countsDown: true))
+                        Text(timer.isPaused ? "Paused" : timer.label).font(.callout)
+                            .foregroundStyle(timer.isPaused ? AnyShapeStyle(.orange) : AnyShapeStyle(.white.opacity(0.5)))
+                    }
+                }
+                .opacity(timer.isPaused ? 0.6 : 1)
+            }
+            .frame(width: 160, height: 160)
+            .accessibilityElement(children: .combine)
 
-    private func chip(_ title: String, action: @escaping () -> Void) -> some View {
+            VStack(alignment: .leading, spacing: 10) {
+                Button(action: { timer.isPaused ? app.resumeTimer() : app.pauseTimer() }) {
+                    Label(timer.isPaused ? "Resume" : "Pause", systemImage: timer.isPaused ? "play.fill" : "pause.fill")
+                        .font(.callout.weight(.semibold))
+                        .padding(.horizontal, 18).padding(.vertical, 8)
+                        .foregroundStyle(.black).background(.white, in: .capsule)
+                }
+                .buttonStyle(PressStyle())
+                HStack(spacing: 8) {
+                    chip("+5 min", on: false) { app.addToTimer(minutes: 5) }
+                    chip("Stop", on: false) { app.stopTimer() }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func start() {
+        typing = false
+        app.startTimer(minutes: Double(min(max(minutes, 1), 240)))
+    }
+
+    private func chip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .buttonStyle(PressStyle())
             .font(.callout.weight(.medium))
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(.white.opacity(0.1), in: .capsule)
-            .overlay(Capsule().strokeBorder(.white.opacity(0.15), lineWidth: 0.5))
+            .background(.white.opacity(on ? 0.25 : 0.1), in: .capsule)
+            .overlay(Capsule().strokeBorder(.white.opacity(on ? 0.4 : 0.15), lineWidth: 0.5))
+    }
+}
+
+/// A full ring of 60 ticks, every fifth one longer; the first `lit` share of them glow in `tint`.
+private struct TimerDial: View {
+    let lit: Double
+    let tint: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = min(size.width, size.height) / 2 - 2
+            for i in 0..<60 {
+                let a = Double(i) / 60 * 2 * .pi - .pi / 2
+                let inner = r - (i.isMultiple(of: 5) ? 14 : 9)
+                var tick = Path()
+                tick.move(to: CGPoint(x: c.x + cos(a) * inner, y: c.y + sin(a) * inner))
+                tick.addLine(to: CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r))
+                let on = Double(i) < (lit * 60).rounded(.up)
+                context.stroke(tick, with: .color(on ? tint : .white.opacity(0.15)),
+                               style: StrokeStyle(lineWidth: i.isMultiple(of: 5) ? 3 : 2, lineCap: .round))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 #endif
