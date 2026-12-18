@@ -9,10 +9,12 @@ export function proxy(request) {
   const dev = process.env.NODE_ENV === "development";
   const policy = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' https://cdnjs.buymeacoffee.com${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    "img-src 'self'",
+    // Buy Me a Coffee: its script, images and payment panel load only after a ☕ click (js/coffee.js).
+    "img-src 'self' https://cdn.buymeacoffee.com",
+    "frame-src https://www.buymeacoffee.com https://buymeacoffee.com",
     "media-src 'self'",
     `connect-src 'self' https://wjhvqnynjkljiqdmnyhw.supabase.co${dev ? " ws:" : ""}`,
     "object-src 'none'",

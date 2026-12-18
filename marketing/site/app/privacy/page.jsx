@@ -26,7 +26,7 @@ export default function PrivacyPage() {
           <li>Questions you ask and dictation go straight from your Mac to <strong>Groq</strong> with <strong>your</strong> key, or stay on your Mac with Apple's own model. Pexilim is never in between.</li>
           <li>When you sign in with Apple, we keep a small account so we know who uses Blink. It holds nothing else. <a href="#account">Details below</a>.</li>
           <li>If you join the waitlist on this website, we keep your email to tell you when Blink is ready. <a href="#waitlist">Details below</a>.</li>
-          <li>No ads, no analytics and no tracking in the app. This website sets no cookies and runs no analytics.</li>
+          <li>No ads, no analytics and no tracking in the app. This website sets no cookies and runs no analytics. Only if you click a ☕ button does Buy Me a Coffee load on the page. <a href="#coffee">Details below</a>.</li>
         </ul>
 
         <h2>Who holds what</h2>
@@ -60,6 +60,9 @@ export default function PrivacyPage() {
 
         <h2 id="website">This website</h2>
         <p>www.blinkk.app is a set of static pages. It sets no cookies and runs no analytics. The only thing it sends anywhere is the waitlist form, when you submit it. Everything it uses, the fonts and the animation library, is served from this site itself, so no company other than our host sees your visit. Like any web server, our host receives your IP address to send you the pages.</p>
+
+        <h2 id="coffee">Buy Me a Coffee</h2>
+        <p>The ☕ buttons let you support Blink's maker through <a href="https://buymeacoffee.com/uxabhi" rel="noopener">Buy Me a Coffee</a>. Nothing from Buy Me a Coffee loads until you click one. When you do, its support panel opens on this page and comes from Buy Me a Coffee, which then receives your IP address and may set its own cookies, show its cookie choices and use its own analytics. Payments are handled by Buy Me a Coffee and its payment provider, Stripe; we never see your card. Their privacy policy applies to that panel. Supporting is optional and unlocks nothing in Blink.</p>
 
         <h2 id="waitlist">Waitlist</h2>
         <p>Blink isn't public yet. If you join the waitlist on this website:</p>

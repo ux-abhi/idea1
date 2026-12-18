@@ -13,7 +13,7 @@ export default function SiteHeader({ home = false, current }) {
           <a href="/#faq">FAQ</a>
           <a href="/docs" aria-current={current === "docs" ? "page" : undefined}>Docs</a>
         </nav>
-        <a className="head-coffee" href="https://buymeacoffee.com/uxabhi" target="_blank" rel="noopener" aria-label="Buy me a coffee" title="Buy me a coffee">
+        <a className="head-coffee" href="https://buymeacoffee.com/uxabhi" data-coffee aria-label="Buy me a coffee" title="Buy me a coffee">
           <span aria-hidden="true">☕</span>
         </a>
         <a className="btn small" href="/#waitlist" aria-label="Get early access"><span>Get<span className="wide"> early access</span></span></a>

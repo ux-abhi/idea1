@@ -444,7 +444,7 @@ export default function Home() {
               <p className="coffee-title" id="coffee-title" role="heading" aria-level="2">Blink is on its way.</p>
               <p>It's free, built by one designer who loves to build. If you'd like to support the creator, a coffee keeps Blink going.</p>
               <div className="coffee-actions">
-                <a className="btn" href="https://buymeacoffee.com/uxabhi" target="_blank" rel="noopener">Buy me a coffee</a>
+                <a className="btn" href="https://buymeacoffee.com/uxabhi" data-coffee>Buy me a coffee</a>
                 <button className="btn ghost" type="button" id="coffee-close">Maybe later</button>
               </div>
               <p className="coffee-fine">Blink stays free either way.</p>

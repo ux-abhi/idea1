@@ -23,6 +23,11 @@ export default async function RootLayout({ children }) {
       <body>
         <a className="skip" href="#main">Skip to content</a>
         {children}
+        {/* Looks like Buy Me a Coffee's button; their widget loads only when it's clicked (js/coffee.js). */}
+        <a className="coffee-fab" id="coffee-fab" href="https://buymeacoffee.com/uxabhi" data-coffee aria-label="Buy me a coffee">
+          <span aria-hidden="true">☕</span>
+        </a>
+        <script type="module" src="/js/coffee.js" />
       </body>
     </html>
   );

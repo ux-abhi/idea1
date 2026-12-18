@@ -906,3 +906,11 @@ table.who th { color: var(--ink); font-weight: 600; width: 34%; }
 .coffee[open] { animation: coffee-in .35s cubic-bezier(.2, .9, .3, 1.2); }
 @keyframes coffee-in { from { opacity: 0; transform: translateY(12px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { .coffee[open] { animation: none; } }
+
+/* Bottom right, like Buy Me a Coffee's own button, which replaces it once clicked (js/coffee.js). */
+.coffee-fab { position: fixed; right: 18px; bottom: 18px; z-index: 50; width: 64px; height: 64px; border-radius: 50%;
+  display: grid; place-items: center; background: #5F7FFF; font-size: 30px; text-decoration: none;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, .25); transition: transform .2s; }
+.coffee-fab:hover { transform: scale(1.08); }
+.coffee-fab:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .coffee-fab { transition: none; } }
