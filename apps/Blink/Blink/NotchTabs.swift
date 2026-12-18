@@ -22,6 +22,12 @@ enum NotchTab: String, CaseIterable, Identifiable {
 /// Long lists scroll inside their tab, so the open notch never grows past NotchModel.maxGlanceHeight.
 private let tabListHeight: CGFloat = 230
 
+extension EnvironmentValues {
+    /// How much shorter the tab lists get while rows sit above them (a timer, an unsent invite, Undo): the open notch
+    /// has a fixed most height, and anything below it can't be clicked.
+    @Entry var tabListShrink: CGFloat = 0
+}
+
 struct NotchTabsView: View {
     let app: AppModel
     let clipboard: ClipboardStore
@@ -31,6 +37,13 @@ struct NotchTabsView: View {
     @AppStorage(NotchTabsShown.key) private var hiddenTabs = ""
     private var tabs: [NotchTab] { let hidden = NotchTabsShown.hidden(hiddenTabs); return NotchTab.allCases.filter { !hidden.contains($0) } }
     @Namespace private var pill
+
+    /// The height the rows between the tab row and the page take (each about 46 pt with its spacing).
+    private var aboveRows: CGFloat {
+        let rows = (tab != .timer && (app.timer != nil || app.finishedTimer != nil) ? 1 : 0)
+            + (app.meetDraft != nil ? 1 : 0) + (app.undoChip != nil ? 1 : 0)
+        return CGFloat(rows) * 50
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
 
@@ -58,11 +71,16 @@ struct NotchTabsView: View {
             }
             UndoChipRow(app: app) // "Done: … Undo" after ticking a to-do or removing a habit
             page
+                .environment(\.tabListShrink, aboveRows)
                 .id(tab)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
                 .frame(maxWidth: .infinity, alignment: .top)
         }
         .padding(.horizontal, 14)
+        // Never taller than the notch's clickable area, and pinned to the top: too much content cuts the bottom
+        // instead of pushing the tab row up under the camera.
+        .frame(maxHeight: NotchModel.maxGlanceHeight, alignment: .top)
+        .clipped()
         .foregroundStyle(.white)
     }
 
@@ -114,7 +132,7 @@ struct NotchTabsView: View {
                 NotchWidgetsView(app: app) // the Today tab is its widgets (design: Widgets for the notch)
             }
             .scrollIndicators(.automatic)
-            .frame(maxHeight: tabListHeight + 50)
+            .frame(maxHeight: max(tabListHeight + 50 - aboveRows, 90))
             .fixedSize(horizontal: false, vertical: true)
         case .todo: TodoPage(app: app)
         case .notes: NotesPage(app: app)
@@ -190,6 +208,7 @@ private struct Row<Trailing: View>: View {
 /// Tasks and reminders in one list (ADR-0007 amended): what's added goes to Apple Reminders, so it syncs to the iPhone and
 /// a time makes it alert. Today's calendar events show on top; Blink tasks made before the merge stay until ticked.
 private struct TodoPage: View {
+    @Environment(\.tabListShrink) private var shrink
     let app: AppModel
     @State private var asking = false
     @State private var problem: String?
@@ -246,7 +265,7 @@ private struct TodoPage: View {
                 }
             }
             .scrollIndicators(.automatic)
-            .frame(maxHeight: tabListHeight)
+            .frame(maxHeight: max(tabListHeight - shrink, 80))
             .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -283,6 +302,7 @@ private struct TodoPage: View {
 }
 
 private struct NotesPage: View {
+    @Environment(\.tabListShrink) private var shrink
     let app: AppModel
     @State private var editing: String?
     @State private var text = ""
@@ -328,7 +348,7 @@ private struct NotesPage: View {
                         }
                     }
                 }
-                .frame(maxHeight: tabListHeight)
+                .frame(maxHeight: max(tabListHeight - shrink, 80))
                 .fixedSize(horizontal: false, vertical: true)
             }
             .task { await app.syncAppleNotes() } // picks up what changed in Notes since
@@ -353,6 +373,7 @@ private struct HabitsPage: View {
 }
 
 struct HabitWeek: View {
+    @Environment(\.tabListShrink) private var shrink
     let app: AppModel
     /// The emoji someone picked per habit, as JSON (habit id → emoji); a habit without one shows its first letter.
     @AppStorage("habits.icons") private var iconsRaw = ""
@@ -385,7 +406,7 @@ struct HabitWeek: View {
                 }
             }
             .scrollIndicators(.automatic)
-            .frame(maxHeight: tabListHeight - 30)
+            .frame(maxHeight: max(tabListHeight - 30 - shrink, 80))
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)

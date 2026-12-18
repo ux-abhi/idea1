@@ -1921,6 +1921,7 @@ struct SearchPanel: View {
 }
 
 struct ClipboardPanel: View {
+    @Environment(\.tabListShrink) private var shrink
     let store: ClipboardStore
     let done: () -> Void
     @State private var query = ""
@@ -1981,7 +1982,7 @@ struct ClipboardPanel: View {
                             }
                         }
                     }
-                    .frame(maxHeight: 190)
+                    .frame(maxHeight: max(190 - shrink, 80))
                     .onChange(of: current) { if items.indices.contains(current) { proxy.scrollTo(items[current].id) } }
                 }
             }
