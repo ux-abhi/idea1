@@ -137,8 +137,9 @@ struct WeatherWidget: View {
             if let attribution {
                 // Apple's terms: show the Weather mark and link its data sources.
                 Link(destination: attribution.legalPageURL) {
-                    Label(" Weather", systemImage: "info.circle").labelStyle(.titleOnly)
+                    HStack(spacing: 2) { Image(systemName: "apple.logo"); Text("Weather") }
                         .font(.caption2).foregroundStyle(.white.opacity(0.4))
+                        .accessibilityElement(children: .ignore).accessibilityLabel("Apple Weather data sources")
                 }
                 .help("Weather data sources")
             }
