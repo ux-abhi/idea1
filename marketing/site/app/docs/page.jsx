@@ -5,7 +5,7 @@ import { DOCS } from "@/lib/docs";
 
 export const metadata = {
   title: "Blink docs: the notch app for Mac, explained",
-  description: "Guides for Blink, the free notch assistant for Mac: setting it up, catching Apple Pay spends, and every keyboard shortcut.",
+  description: "Guides for Blink, the free notch app for Mac: setting it up and every keyboard shortcut.",
   alternates: { canonical: "/docs" },
 };
 

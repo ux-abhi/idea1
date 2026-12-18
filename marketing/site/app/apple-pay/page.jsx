@@ -7,6 +7,7 @@ export const metadata = {
   title: "Catch Apple Pay spends with Blink",
   description: "Set up an iPhone Shortcuts automation so every Apple Pay tap shows up in Blink's Money page within seconds. About three minutes, no app to install.",
   alternates: { canonical: "/apple-pay" },
+  robots: { index: false }, // the Money page it sets up was dropped (ADR-0006): kept for old links, out of search
 };
 
 // The steps match the app's own (Money › Apple Pay › Set Up on iPhone, CaptureViews.swift): change both together.

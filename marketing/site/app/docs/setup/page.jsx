@@ -69,7 +69,6 @@ export default function SetupPage() {
         <ul>
           <li><b>AI.</b> Chat works on this Mac for free. For mail sorting, drafts and better answers, add a free Groq key, or a Claude or OpenRouter key, in <span className="path">Settings › Connections</span>. Pick which model does what in <span className="path">Settings › AI</span>.</li>
           <li><b>Mail.</b> Connect Gmail, iCloud or any IMAP mailbox in <span className="path">Settings › Connections</span>; Blink brings up only what matters.</li>
-          <li><b>Money.</b> Add your accounts in Money, and <a href="/apple-pay">catch Apple Pay taps</a> from your iPhone.</li>
           <li><b>A name.</b> Call your assistant something else in <span className="path">Settings › General › Name</span>.</li>
         </ul>
 
