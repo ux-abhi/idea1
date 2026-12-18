@@ -361,7 +361,7 @@ export default function Home() {
                     </div>
                   </div>
                   <b>Download and open Blink.</b>
-                  <span>Early access gets the link by email. Drag Blink to Applications and open it.</span>
+                  <span>The download starts as soon as you get early access. Drag Blink to Applications and open it.</span>
                 </li>
                 <li className="step">
                   <div className="step-art art-server" aria-hidden="true">

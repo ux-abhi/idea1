@@ -13,13 +13,20 @@ function load() {
     const s = document.createElement("script");
     s.src = BMC.src;
     for (const [k, v] of Object.entries(BMC.data)) s.dataset[k] = v;
+    // The widget sets itself up on window's DOMContentLoaded, which has long passed. Catch that one listener while its
+    // script runs and call it directly: firing the event again would re-run this site's own scripts and blank the page.
+    const add = window.addEventListener, setups = [];
+    window.addEventListener = function (type, fn, ...rest) {
+      if (type === "DOMContentLoaded") { setups.push(fn); return; }
+      return add.call(this, type, fn, ...rest);
+    };
+    const restore = () => { window.addEventListener = add; };
     s.onload = () => {
-      // The widget sets itself up on DOMContentLoaded, which has long passed: replay it for the widget alone.
-      window.dispatchEvent(new Event("DOMContentLoaded"));
-      document.dispatchEvent(new Event("DOMContentLoaded"));
+      restore();
+      for (const fn of setups) fn.call(window, new Event("DOMContentLoaded"));
       resolve();
     };
-    s.onerror = () => { loading = null; reject(new Error("Buy Me a Coffee didn't load")); };
+    s.onerror = () => { restore(); loading = null; reject(new Error("Buy Me a Coffee didn't load")); };
     document.body.append(s);
   });
   return loading;
