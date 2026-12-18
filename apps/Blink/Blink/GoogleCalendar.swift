@@ -40,7 +40,15 @@ actor GoogleCalendar {
         return email
     }
 
+    /// Forgets the sign-in here and revokes it at Google, so the access ends there too (the privacy policy promises it).
     func disconnect() {
+        if let refresh = (try? Self.keychain.data(for: Self.tokenAccount)).flatMap({ String(data: $0, encoding: .utf8) }) {
+            var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/revoke")!)
+            request.httpMethod = "POST"
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Data("token=\(refresh.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")".utf8)
+            Task { _ = try? await URLSession.shared.data(for: request) } // offline: the token is already gone from this Mac
+        }
         try? Self.keychain.remove(Self.tokenAccount)
         UserDefaults.standard.removeObject(forKey: Self.emailKey)
         access = nil
