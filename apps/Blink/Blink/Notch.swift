@@ -907,10 +907,7 @@ struct NotchView: View {
         if model.meeting, let draft = app.meetDraft {
             MeetPanel(app: app, done: close, shown: draft)
         } else if AppModel.isNotchEdition && showsTabs {
-            NotchTabsView(app: app, clipboard: clipboard, done: close) {
-                GlanceView(app: app, statusLine: statusLine, agenda: app.agenda, tasks: app.dueTasks, access: app.calendarAccess, now: now,
-                           briefing: model.briefing, done: close, card: nil, planDay: planDay)
-            }
+            NotchTabsView(app: app, clipboard: clipboard, done: close)
         } else if model.showsCard(app) {
             GlanceView(app: app, statusLine: statusLine, agenda: app.agenda, tasks: app.dueTasks, access: app.calendarAccess, now: now,
                        briefing: model.briefing, done: close,

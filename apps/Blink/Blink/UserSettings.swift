@@ -7,7 +7,7 @@ import SwiftUI
 /// Blink for Users' one settings window, opened from the gear in the notch (ADR-0007 §3).
 struct UserSettings: View {
     enum Page: String, CaseIterable, Identifiable {
-        case account, general, calendar, notch, eyes, ai, shortcuts, permissions, about
+        case account, general, calendar, notch, widgets, eyes, ai, shortcuts, permissions, about
         var id: Self { self }
         var title: String {
             switch self {
@@ -15,6 +15,7 @@ struct UserSettings: View {
             case .general: "General"
             case .calendar: "Calendar"
             case .notch: "Notch"
+            case .widgets: "Widgets"
             case .eyes: "Blink's Eyes"
             case .ai: "AI"
             case .shortcuts: "Shortcuts"
@@ -28,6 +29,7 @@ struct UserSettings: View {
             case .general: "gearshape"
             case .calendar: "calendar"
             case .notch: "rectangle.topthird.inset.filled"
+            case .widgets: "square.grid.2x2"
             case .eyes: "eyes"
             case .ai: "sparkles"
             case .shortcuts: "command"
@@ -55,6 +57,7 @@ struct UserSettings: View {
                 case .general: GeneralPage()
                 case .calendar: CalendarsPage()
                 case .notch: NotchPage()
+                case .widgets: WidgetsPage()
                 case .eyes: EyesPage()
                 case .ai: AIPage()
                 case .shortcuts: ShortcutSettings()
@@ -322,6 +325,44 @@ private struct PermissionsPage: View {
                 LabeledContent("Microphone, for dictation") {
                     Button("Open System Settings") { openPrivacy("Privacy_Microphone") }
                 }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// Which widgets the Today tab shows, and in what order (drag to reorder).
+private struct WidgetsPage: View {
+    @AppStorage(NotchWidget.key) private var raw = NotchWidget.defaultRaw
+
+    /// The shown ones in their order, then the hidden ones.
+    private var all: [NotchWidget] {
+        let shown = NotchWidget.shown(raw)
+        return shown + NotchWidget.allCases.filter { !shown.contains($0) }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                List {
+                    ForEach(all) { widget in
+                        Toggle(isOn: Binding(get: { NotchWidget.shown(raw).contains(widget) }, set: { on in
+                            var shown = NotchWidget.shown(raw).filter { $0 != widget }
+                            if on { shown.insert(widget, at: min(all.firstIndex(of: widget) ?? shown.count, shown.count)) }
+                            raw = shown.map(\.rawValue).joined(separator: ",")
+                        })) {
+                            Label(widget.title, systemImage: widget.icon)
+                        }
+                    }
+                    .onMove { from, to in
+                        var order = all
+                        order.move(fromOffsets: from, toOffset: to)
+                        let shown = Set(NotchWidget.shown(raw))
+                        raw = order.filter(shown.contains).map(\.rawValue).joined(separator: ",")
+                    }
+                }
+            } footer: {
+                Text("Widgets show in the Today tab when they have something to show. Drag to change the order; two small ones share a row. Music asks once to see what Music or Spotify is playing.")
             }
         }
         .formStyle(.grouped)

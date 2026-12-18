@@ -406,6 +406,7 @@ final class AppModel {
             if let sample = SampleData.set {
                 items = SampleData.items(sample)
                 (habits, habitAnswers) = SampleData.habits(sample)
+                agenda = SampleData.agenda
                 screen = .home
                 return
             }

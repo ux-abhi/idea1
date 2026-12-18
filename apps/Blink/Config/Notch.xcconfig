@@ -8,3 +8,5 @@ SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) NOTCH_EDITION
 // Lives in the notch and the menu bar: no Dock icon, no main window.
 INFOPLIST_KEY_LSUIElement = YES
 APP_DISPLAY_NAME = Blink for Users
+CODE_SIGN_ENTITLEMENTS[sdk=macosx*] = Config/BlinkNotch-macOS.entitlements
+INFOPLIST_KEY_NSAppleEventsUsageDescription = Blink shows what Music or Spotify is playing in the notch, with play and skip.

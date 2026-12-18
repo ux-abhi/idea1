@@ -22,11 +22,10 @@ enum NotchTab: String, CaseIterable, Identifiable {
 /// Long lists scroll inside their tab, so the open notch never grows past NotchModel.maxGlanceHeight.
 private let tabListHeight: CGFloat = 230
 
-struct NotchTabsView<Today: View>: View {
+struct NotchTabsView: View {
     let app: AppModel
     let clipboard: ClipboardStore
     let done: () -> Void
-    @ViewBuilder let today: () -> Today
     @AppStorage("notch.tab") private var tab = NotchTab.today
     @AppStorage(NotchTabsShown.key) private var hiddenTabs = ""
     private var tabs: [NotchTab] { let hidden = NotchTabsShown.hidden(hiddenTabs); return NotchTab.allCases.filter { !hidden.contains($0) } }
@@ -89,10 +88,12 @@ struct NotchTabsView<Today: View>: View {
     private var page: some View {
         switch tabs.contains(tab) ? tab : .today { // a tab hidden in Settings opens Today
         case .today:
-            VStack(spacing: 10) {
-                today()
-                MacHealthCard()
+            ScrollView {
+                NotchWidgetsView(app: app) // the Today tab is its widgets (design: Widgets for the notch)
             }
+            .scrollIndicators(.automatic)
+            .frame(maxHeight: tabListHeight + 50)
+            .fixedSize(horizontal: false, vertical: true)
         case .todo: TodoPage(app: app)
         case .notes: NotesPage(app: app)
         case .habits: HabitsPage(app: app)
@@ -173,13 +174,7 @@ private struct TodoPage: View {
     private var events: [AgendaEvent] {
         app.agenda.events.filter { Calendar.current.isDateInToday($0.start) && $0.end > .now }
     }
-    private struct Todo: Identifiable { let id: String; let title: String; let due: Date?; let timed: Bool }
-    /// Reminders and older Blink tasks as one list: overdue and timed first (soonest first), then the ones without a date.
-    private var todos: [Todo] {
-        (app.allReminders.map { Todo(id: $0.id, title: $0.title, due: $0.due, timed: $0.timed) }
-         + app.openTasks.map { Todo(id: $0.id, title: $0.title, due: $0.dueAt, timed: true) })
-            .sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
-    }
+    private var todos: [TodoEntry] { app.todos }
 
     var body: some View {
         VStack(spacing: 10) {
