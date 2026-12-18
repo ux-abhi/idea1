@@ -19,6 +19,7 @@ final class WeatherStore {
     private(set) var state = State.loading
     private var fetchedAt: Date?
     private var fetching = false
+    private(set) var lastError = ""
 
     func refresh() async {
         if let fetchedAt, fetchedAt.timeIntervalSinceNow > -1800, case .ready = state { return }
@@ -33,6 +34,9 @@ final class WeatherStore {
             fetchedAt = .now
         } catch {
             if case .ready = state { return } // keep the last good weather
+            #if DEBUG
+            lastError = String(describing: error) // shown in the tile, Debug builds only
+            #endif
             state = .failed
         }
     }
@@ -113,7 +117,7 @@ struct WeatherWidget: View {
             }
             .font(.caption.weight(.semibold)).buttonStyle(PressStyle())
         case .failed:
-            Text("Weather isn't available right now.").font(.caption).foregroundStyle(.white.opacity(0.6))
+            Text("Weather isn't available right now. \(store.lastError)").font(.caption).foregroundStyle(.white.opacity(0.6))
         case .ready(let now, let today, let attribution):
             HStack(spacing: 10) {
                 Image(systemName: now.symbolName).symbolRenderingMode(.multicolor).font(.title)
