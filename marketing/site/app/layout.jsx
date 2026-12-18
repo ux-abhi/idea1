@@ -4,6 +4,12 @@ import { connection } from "next/server";
 export const metadata = {
   metadataBase: new URL("https://www.blinkk.app"),
   referrer: "no-referrer",
+  applicationName: "Blink",
+  // Google ignores keywords; Bing and smaller engines still read them. Descriptive only: Blink isn't made by Apple.
+  keywords: ["Mac notch app", "MacBook notch", "notch utility for Mac", "Dynamic Island for Mac", "Mac productivity app",
+    "menu bar app", "habit tracker for Mac", "focus timer for Mac", "clipboard history Mac", "Apple Reminders", "Apple Notes"],
+  openGraph: { siteName: "Blink", type: "website", locale: "en_US" },
+  twitter: { card: "summary_large_image" },
   icons: { icon: "/assets/favicon.png", apple: "/assets/apple-touch-icon.png" },
 };
 

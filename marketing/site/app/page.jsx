@@ -5,15 +5,31 @@ import SiteFooter from "@/components/SiteFooter";
 import PageScripts from "@/components/PageScripts";
 
 export const metadata = {
-  title: "Blink: your day, one glance up",
-  description: "Blink lives in your MacBook's notch: your next meeting, to-dos, notes, habits, music and a timer, one glance up. Saved in your own Apple apps. Get early access.",
+  title: "Blink: the free MacBook notch app for your day",
+  description: "Blink turns your MacBook's notch into a Dynamic Island for Mac: your next meeting, to-dos, notes, habits, weather, music and a focus timer, one glance up. Free, and saved in Apple Reminders, Notes and Calendar.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Blink: your day, one glance up",
-    description: "Your day in your MacBook's notch. By Pexilim. Get early access.",
+    title: "Blink: the free MacBook notch app for your day",
+    description: "Your next meeting, to-dos, notes, habits and a focus timer in your MacBook's notch. Free, by Pexilim.",
     images: ["/assets/blink-film-poster.jpg"],
   },
 };
+
+// What search engines read about the app (schema.org). Only true facts: free, macOS 26, by Pexilim.
+const APP_JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Blink",
+  alternateName: "Blink for Mac",
+  description: "A notch app for MacBook: your next meeting, to-dos, notes, habits, weather, music and a focus timer in the notch.",
+  applicationCategory: "ProductivityApplication",
+  applicationSubCategory: "Utilities",
+  operatingSystem: "macOS 26",
+  url: "https://www.blinkk.app/",
+  image: "https://www.blinkk.app/assets/blink-film-poster.jpg",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  publisher: { "@type": "Organization", name: "Pexilim", url: "https://www.blinkk.app/" },
+});
 
 export default function Home() {
   preload("/assets/eyes-idle.png", { as: "image" });
@@ -36,6 +52,7 @@ export default function Home() {
         <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7 7.5 6 7.5-6" /></symbol>
       </svg>
 
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: APP_JSON_LD }} />
       <SiteHeader home />
 
       {/* Welcome: a black screen that, as you scroll, shrinks into the notch above (main.js). Decorative; the hero says the same. */}

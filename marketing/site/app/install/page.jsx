@@ -4,7 +4,7 @@ import SiteFooter from "@/components/SiteFooter";
 import DocsShell from "@/components/DocsShell";
 
 export const metadata = {
-  title: "Install Blink",
+  title: "Install Blink, the free notch app for Mac",
   description: "How to download, install and set up Blink, the free notch assistant for Mac.",
   alternates: { canonical: "/install" },
 };
@@ -43,7 +43,7 @@ export default function InstallPage() {
         <p>To check that your copy is exactly the one we published, open Terminal and run:</p>
         <p><code>shasum -a 256 ~/Downloads/Blink-for-Users.dmg</code></p>
         <p>The result should match this line:</p>
-        <p><code id="dmg-sha">ea4d17d6341bf7a3891fbedc0ca837d444693fe0a40f1bb8c417aed693a12210</code></p>
+        <p><code id="dmg-sha">89130dc1fe1eeddc6ef4da503b9cc6648358eaa3a83ca4a6827ce19ab721a001</code></p>
 
         <h2>Remove Blink</h2>
         <p>Quit Blink for Users and move it from Applications to the Trash. Your to-dos and notes stay in Apple Reminders and Notes.</p>

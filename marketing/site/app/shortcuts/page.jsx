@@ -6,7 +6,7 @@ import DocsShell from "@/components/DocsShell";
 import shortcuts from "@/lib/shortcuts.json";
 
 export const metadata = {
-  title: "Blink keyboard shortcuts",
+  title: "Blink keyboard shortcuts for the Mac notch",
   description: "Every keyboard shortcut in Blink, the free notch assistant for Mac: in the notch, in the window, and the words you can type instead of clicking.",
   alternates: { canonical: "/shortcuts" },
 };

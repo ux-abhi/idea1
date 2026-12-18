@@ -46,7 +46,8 @@ npx opennextjs-cloudflare build && npx wrangler deploy
   `apps/Blink/scripts/release.sh users`, then from this folder upload three files to R2 (`--remote`):
   `Blink-for-Users-<version>.dmg` (what Sparkle installs), `Blink-for-Users.dmg` (the site's download) and
   `appcast.xml` (with `--cache-control no-cache`, so installed copies see the new version at once). Put the DMG's
-  `shasum -a 256` in `app/install/page.jsx` (id `dmg-sha`) and deploy. Updates are signed with the Sparkle key in the
+  `shasum -a 256` in `app/install/page.jsx` (id `dmg-sha`), point `public/js/config.js` at the versioned DMG (Cloudflare
+  can keep serving an old copy of the fixed name), and deploy. Updates are signed with the Sparkle key in the
   release Mac's login Keychain (account `blink-for-users`): without it no installed copy accepts an update, so back it up
   (`generate_keys --account blink-for-users -x <file>`) somewhere safe.
 - GSAP 3.13.0, ScrollTrigger and Inter are self-hosted. The waitlist form posts to this site's own `/api/waitlist`; only the confirm and leave pages call Supabase directly (`connect-src` in the CSP).
