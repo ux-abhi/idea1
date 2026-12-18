@@ -63,9 +63,12 @@ public final class BlinkServer: Sendable {
         return session.user.email ?? ""
     }
 
-    /// Blink Cloud: signs in (or signs up) with Apple's ID token; `nonce` is the raw value whose hash went to Apple.
-    public func signIn(appleIDToken: String, nonce: String) async throws -> String {
-        let session = try await client.auth.signInWithIdToken(credentials: .init(provider: .apple, idToken: appleIDToken, nonce: nonce))
+    /// Blink Cloud: Sign in with Apple on Apple's web page (signs up on first use). The native Apple sheet needs an App
+    /// Store build; Developer ID apps can't carry Sign in with Apple, so `open` shows the page and returns the
+    /// blink://auth-callback link, and the server trades its one-time code (PKCE) for a session.
+    public func signInWithApple(open: @MainActor @Sendable (URL) async throws -> URL) async throws -> String {
+        let session = try await client.auth.signInWithOAuth(provider: .apple, redirectTo: URL(string: "blink://auth-callback"),
+                                                            scopes: "email", launchFlow: open)
         return session.user.email ?? ""
     }
 

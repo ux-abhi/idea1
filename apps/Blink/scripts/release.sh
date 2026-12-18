@@ -1,23 +1,35 @@
 #!/bin/sh
 # © Pexilim
-# Builds the free Mac download: a Release build, ad-hoc signed (no paid Apple account needed), in a DMG with a
-# checksum. macOS asks once to "Open Anyway" because it isn't notarized (see scripts/INSTALL.txt, copied into the DMG).
+# Builds the Mac download: a Release archive signed with Developer ID (Xcode signs it with the team's certificate),
+# notarized by Apple, in a DMG that is notarized too. macOS opens it without any warning.
 # Usage: apps/Blink/scripts/release.sh            → apps/Blink/build/release/Blink-<version>.dmg
-# Needs Config/Local.xcconfig for the bundle ID prefix and the sign-in helper address.
-# shortcut: ad-hoc signed and not notarized; switch to Developer ID + notarytool when the Apple Developer Program is paid.
+# Needs Config/Local.xcconfig (DEVELOPMENT_TEAM, bundle ID prefix, BLINK_CLOUD_URL) and, once per Mac, the notary login:
+#   xcrun notarytool store-credentials blink-notary --apple-id <your Apple ID> --team-id <team ID>
 set -eu
 cd "$(dirname "$0")/.."
+PROFILE=${NOTARY_PROFILE:-blink-notary}
+TEAM=$(sed -n 's/^DEVELOPMENT_TEAM *= *//p' Config/Local.xcconfig | tail -1)
+[ -n "$TEAM" ] || { echo "error: no DEVELOPMENT_TEAM in Config/Local.xcconfig"; exit 1; }
 OUT=build/release
 rm -rf "$OUT" && mkdir -p "$OUT"
 
 xcodebuild -project Blink.xcodeproj -scheme Blink -configuration Release -destination 'generic/platform=macOS' \
-  -derivedDataPath "$OUT/derived" \
-  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
-  CODE_SIGN_ENTITLEMENTS="$PWD/Config/Blink-macOS-free.entitlements" \
-  build -quiet
+  -archivePath "$OUT/Blink.xcarchive" -allowProvisioningUpdates archive -quiet
+cat > "$OUT/export.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>method</key><string>developer-id</string>
+<key>signingStyle</key><string>automatic</string>
+<key>teamID</key><string>$TEAM</string>
+</dict></plist>
+PLIST
+xcodebuild -exportArchive -archivePath "$OUT/Blink.xcarchive" -exportPath "$OUT/export" \
+  -exportOptionsPlist "$OUT/export.plist" -allowProvisioningUpdates -quiet
 
-APP="$OUT/derived/Build/Products/Release/Blink.app"
+APP="$OUT/export/Blink.app"
 codesign --verify --deep --strict "$APP"
+codesign -dv "$APP" 2>&1 | grep -q "Authority=Developer ID Application" || { echo "error: not signed with Developer ID"; exit 1; }
 # The download must be as protected as the Xcode build: sandboxed, with calendar access, and no debugging entitlement.
 ENT=$(codesign -d --entitlements - "$APP" 2>/dev/null)
 for key in app-sandbox network.client network.server personal-information.calendars; do
@@ -25,16 +37,20 @@ for key in app-sandbox network.client network.server personal-information.calend
 done
 if echo "$ENT" | grep -q get-task-allow; then echo "error: debugging entitlement in a release build"; exit 1; fi
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
-HELPER=$(/usr/libexec/PlistBuddy -c "Print BlinkSigninHelper" "$APP/Contents/Info.plist" 2>/dev/null || true)
-[ -n "$HELPER" ] || echo "warning: no BLINK_SIGNIN_HELPER in Local.xcconfig: this build offers only 'I already have a server'."
+/usr/libexec/PlistBuddy -c "Print BlinkCloudURL" "$APP/Contents/Info.plist" >/dev/null 2>&1 \
+  || { echo "error: no BLINK_CLOUD_URL in Local.xcconfig"; exit 1; }
 
-# The DMG: Blink, a link to Applications to drag it onto, and where to read how to open it the first time.
+# Apple checks the app, then its ticket is stapled on, so it opens without a warning even offline.
+ditto -c -k --keepParent "$APP" "$OUT/Blink.zip"
+xcrun notarytool submit "$OUT/Blink.zip" --keychain-profile "$PROFILE" --wait
+xcrun stapler staple "$APP"
+rm "$OUT/Blink.zip"
+
+# The DMG: Blink and a link to Applications to drag it onto.
 STAGE="$OUT/dmg"
 mkdir -p "$STAGE"
 ditto "$APP" "$STAGE/Blink.app"
 ln -s /Applications "$STAGE/Applications"
-cp scripts/INSTALL.txt "$STAGE/How to install Blink.txt"
-printf '[InternetShortcut]\nURL=https://www.blinkk.app/install\n' > "$STAGE/How to open Blink.url"
 DMG="$OUT/Blink-$VERSION.dmg"
 # The disk shows Blink's eyes when mounted: the app's icon as the volume icon (a writable image first, then compressed).
 RW="$OUT/rw.dmg"
@@ -45,9 +61,13 @@ xcrun SetFile -a C "$MOUNT"
 hdiutil detach "$MOUNT" -quiet
 hdiutil convert "$RW" -format UDZO -ov -o "$DMG" -quiet
 rm -f "$RW"
+xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait
+xcrun stapler staple "$DMG"
+# The DMG itself isn't signed (the Developer ID key stays with Xcode's account); its ticket and the app's signature are what count.
+xcrun stapler validate "$DMG"
+spctl -a -t exec -vv "$APP"
 shasum -a 256 "$DMG" | tee "$DMG.sha256"
 # The site links to a fixed name; keep a copy under it.
 cp "$DMG" "$OUT/Blink.dmg"
-# The build folder is about 1 GB; the DMG has everything.
-rm -rf "$OUT/derived" "$STAGE"
+rm -rf "$OUT/Blink.xcarchive" "$OUT/export" "$OUT/export.plist" "$STAGE"
 echo "Built $DMG"

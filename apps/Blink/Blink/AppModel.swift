@@ -1,4 +1,5 @@
 // © Pexilim
+import AuthenticationServices
 import BlinkKit
 import EventKit
 import Foundation
@@ -410,6 +411,8 @@ final class AppModel {
             return nil
         } catch let problem as GoogleSignIn.Problem {
             return problem.message
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            return nil // closing Apple's sign-in window isn't a problem
         } catch {
             switch ServerProblem(error) {
             case .wrongLogin, .signedOut: return "Blink Cloud didn't accept that sign-in. Try again."

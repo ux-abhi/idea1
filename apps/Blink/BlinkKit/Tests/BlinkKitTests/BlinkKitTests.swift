@@ -1790,13 +1790,3 @@ extension Tokens {
     }
 }
 
-@Suite struct AppleNonceTests {
-    @Test func hashIsLowercaseHexSHA256() {
-        #expect(AppleNonce.hashed("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
-    }
-
-    @Test func noncesAreLongAndFresh() {
-        let one = AppleNonce.make(), two = AppleNonce.make()
-        #expect(one.count == 64 && one != two)
-    }
-}

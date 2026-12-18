@@ -462,22 +462,22 @@ private struct CloudSignIn: View {
     // shortcut: Google and the emailed code are hidden, not deleted; remove them once Apple-only has shipped a release.
     private static let otherWays = false
     @Environment(AppModel.self) private var model
-    @State private var nonce = ""
+    @Environment(\.webAuthenticationSession) private var webAuth
     @State private var address = ""
     @State private var code = ""
     @State private var codeSent = false
     @State private var working = false
     @State private var problem: String?
     @FocusState private var codeFocused: Bool
-    @State private var apple = AppleSignInRequest()
 
     var body: some View {
         VStack(spacing: 10) {
             // Apple's own button can't be 48 points tall on the Mac; the guidelines allow this: Apple logo, "Continue
             // with Apple", white on dark, the same pill as every other step.
             Button {
-                nonce = AppleNonce.make()
-                apple.start(hashedNonce: AppleNonce.hashed(nonce)) { finishApple($0) }
+                run { await model.cloudSignIn { try await $0.signInWithApple { url in
+                    try await webAuth.authenticate(using: url, callbackURLScheme: "blink", preferredBrowserSession: .ephemeral)
+                } } }
             } label: {
                 Label("Continue with Apple", systemImage: "apple.logo")
             }
@@ -490,22 +490,6 @@ private struct CloudSignIn: View {
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
             }
-        }
-    }
-
-    private func finishApple(_ result: Result<ASAuthorization, Error>) {
-        switch result {
-        case .failure(let error):
-            if (error as? ASAuthorizationError)?.code == .canceled { return } // closing Apple's sheet isn't a problem
-            problem = "Sign in with Apple didn't finish. Try again."
-        case .success(let authorization):
-            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                  let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else {
-                problem = "Apple didn't send a sign-in. Try again."
-                return
-            }
-            let raw = nonce
-            run { await model.cloudSignIn { try await $0.signIn(appleIDToken: token, nonce: raw) } }
         }
     }
 
@@ -777,43 +761,6 @@ private struct AboutStep: View {
         }
         // Load this account first (keys, AI status) so Blink opens on what's really set up.
         .task { await model.refresh() }
-    }
-}
-
-/// Runs Apple's sign-in sheet for the custom "Continue with Apple" pill (what SignInWithAppleButton does inside).
-@MainActor
-private final class AppleSignInRequest: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
-    private var done: ((Result<ASAuthorization, Error>) -> Void)?
-    private var controller: ASAuthorizationController? // kept alive until Apple answers
-
-    func start(hashedNonce: String, done: @escaping (Result<ASAuthorization, Error>) -> Void) {
-        let request = ASAuthorizationAppleIDProvider().createRequest()
-        request.requestedScopes = [.email]
-        request.nonce = hashedNonce
-        let controller = ASAuthorizationController(authorizationRequests: [request])
-        controller.delegate = self
-        controller.presentationContextProvider = self
-        self.done = done
-        self.controller = controller
-        controller.performRequests()
-    }
-
-    func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
-        finish(.success(authorization))
-    }
-
-    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
-        finish(.failure(error))
-    }
-
-    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        NSApp.keyWindow ?? NSApp.windows.first ?? ASPresentationAnchor()
-    }
-
-    private func finish(_ result: Result<ASAuthorization, Error>) {
-        done?(result)
-        done = nil
-        controller = nil
     }
 }
 

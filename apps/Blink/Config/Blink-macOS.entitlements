@@ -2,11 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Sign in with Apple is the Blink Cloud account (ADR-0006). -->
-	<key>com.apple.developer.applesignin</key>
-	<array>
-		<string>Default</string>
-	</array>
+	<!-- No com.apple.developer.applesignin: Developer ID builds can't carry it, so Blink Cloud's Sign in with Apple runs
+	     on Apple's web page (BlinkServer.signInWithApple). -->
 	<!-- Gives the Mac app an app ID so the data-protection Keychain works (ARCHITECTURE §36.5). -->
 	<key>keychain-access-groups</key>
 	<array>
