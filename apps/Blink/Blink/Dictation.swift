@@ -29,7 +29,9 @@ final class Dictation {
         NSApp.activate()
         let alert = NSAlert()
         alert.messageText = "Use Groq for speech to text?"
-        alert.informativeText = "Groq's Whisper understands Hindi, Hinglish and accents far better than this Mac. Your recording goes through your server to Groq (your own key) and isn't kept. With “This Mac only”, nothing you say leaves the Mac. You can change this in Settings › Shortcuts."
+        alert.informativeText = AppModel.isNotchEdition
+            ? "Groq's Whisper understands Hindi, Hinglish and accents far better than this Mac. Your recording goes straight to Groq with your own key and isn't kept. With “This Mac only”, nothing you say leaves the Mac."
+            : "Groq's Whisper understands Hindi, Hinglish and accents far better than this Mac. Your recording goes through your server to Groq (your own key) and isn't kept. With “This Mac only”, nothing you say leaves the Mac. You can change this in Settings › Shortcuts."
         alert.addButton(withTitle: "Use Groq")
         alert.addButton(withTitle: "This Mac Only")
         UserDefaults.standard.set(alert.runModal() == .alertFirstButtonReturn, forKey: groqKey)

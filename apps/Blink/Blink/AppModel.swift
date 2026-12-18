@@ -1646,7 +1646,7 @@ final class AppModel {
         if dictation.isListening, dictation.purpose == .command { return await runCommand() }
         guard dictation.isListening else {
             // Only someone with a working Groq key is asked; without one the Mac's own speech to text is used.
-            if keyStatus?["groq"] == "ok" { Dictation.askGroqOnce() }
+            if keyStatus?["groq"] == "ok" || (Self.isNotchEdition && GroqKey.current != nil) { Dictation.askGroqOnce() }
             if let problem = await dictation.start(language: MeetingRecorder.language) { announce(problem, failed: true) }
             else if Dictation.usesGroq, let server { Task { await server.warmDictate() } }
             return
@@ -1655,8 +1655,21 @@ final class AppModel {
         defer { if let audio { try? FileManager.default.removeItem(at: audio) } }
         let mac = Task { await dictation.macText() } // finishes alongside Groq; only waited for if Groq can't help
         var text: String?
+        // The notch edition: Groq straight from the Mac with the user's key (same steps as the owner's server).
+        if Self.isNotchEdition, let audio, Dictation.usesGroq, let key = GroqKey.current, let data = try? Data(contentsOf: audio) {
+            dictation.isWriting = true
+            do {
+                text = try await GroqDictation.text(audio: data, language: MeetingRecorder.language.identifier(.bcp47),
+                                                    words: dictationWords, key: key) ?? ""
+            } catch let problem as GroqDictation.Problem {
+                announce(problem.message, failed: true)
+            } catch {
+                announce("Groq couldn't hear it, so this is the Mac's version.", failed: true)
+            }
+            dictation.isWriting = false
+        }
         // Groq's Whisper when it's picked and the server answers; the Mac's own text otherwise.
-        if let audio, Dictation.usesGroq, let server, let data = try? Data(contentsOf: audio) {
+        if !Self.isNotchEdition, let audio, Dictation.usesGroq, let server, let data = try? Data(contentsOf: audio) {
             dictation.isWriting = true
             do { text = try await server.dictate(data, language: MeetingRecorder.language.identifier(.bcp47), words: dictationWords) } catch {
                 // No Groq key on this account (e.g. a new Blink Cloud sign-in): the Mac's text is the plan, not a failure.
