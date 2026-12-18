@@ -26,6 +26,7 @@ struct NotchTabsView: View {
     let app: AppModel
     let clipboard: ClipboardStore
     let done: () -> Void
+    var openInvite: () -> Void = {}
     @AppStorage("notch.tab") private var tab = NotchTab.today
     @AppStorage(NotchTabsShown.key) private var hiddenTabs = ""
     private var tabs: [NotchTab] { let hidden = NotchTabsShown.hidden(hiddenTabs); return NotchTab.allCases.filter { !hidden.contains($0) } }
@@ -41,6 +42,21 @@ struct NotchTabsView: View {
                 TimerStrip(app: app) { withAnimation(reduceMotion ? nil : .smooth) { tab = .timer } }
                     .transition(.opacity)
             }
+            if let draft = app.meetDraft {
+                // A Meet invite that isn't sent yet: back to it, or let it go.
+                HStack(spacing: 10) {
+                    Image(systemName: "video.fill").foregroundStyle(.green)
+                    Text("Invite not sent: \(draft.title)").font(.callout).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Button("Finish", action: openInvite).buttonStyle(PressStyle()).font(.callout.weight(.semibold))
+                        .padding(.horizontal, 12).padding(.vertical, 4).background(.blue, in: .capsule)
+                    Button("Discard", systemImage: "xmark") { app.meetDraft = nil }
+                        .labelStyle(.iconOnly).buttonStyle(PressStyle()).foregroundStyle(.white.opacity(0.6)).help("Discard")
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(.white.opacity(0.08), in: .capsule)
+            }
+            UndoChipRow(app: app) // "Done: … Undo" after ticking a to-do or removing a habit
             page
                 .id(tab)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
@@ -104,7 +120,7 @@ struct NotchTabsView: View {
         case .notes: NotesPage(app: app)
         case .habits: HabitsPage(app: app)
         case .timer: TimerPage(app: app)
-        case .pocket: ClipboardPanel(store: clipboard, done: done)
+        case .pocket: ClipboardPanel(store: clipboard, done: { done(); app.announce("Copied. Press ⌘V to paste.") })
         }
     }
 }
@@ -176,6 +192,7 @@ private struct Row<Trailing: View>: View {
 private struct TodoPage: View {
     let app: AppModel
     @State private var asking = false
+    @State private var problem: String?
 
     private var events: [AgendaEvent] {
         app.agenda.events.filter { Calendar.current.isDateInToday($0.start) && $0.end > .now }
@@ -187,8 +204,12 @@ private struct TodoPage: View {
             TabAddField(prompt: "Add a to-do, like “call mum friday 5pm”") { text in
                 let parsed = TaskInput.parse(text)
                 // Without Reminders allowed, it's kept in Blink so nothing typed is lost.
-                Task { await app.run(app.calendarAccess == .granted ? .remind(title: parsed.title, due: parsed.due)
-                                                                    : .task(title: parsed.title, due: parsed.due)) }
+                Task { problem = await app.run(app.calendarAccess == .granted ? .remind(title: parsed.title, due: parsed.due)
+                                                                              : .task(title: parsed.title, due: parsed.due)) }
+            }
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if app.calendarAccess != .granted {
                 HStack {

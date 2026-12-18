@@ -155,7 +155,7 @@ final class NotchController {
                 // ⌘⏎ approves; never a bare ⏎ (§36.2).
                 // Not on the /meet card, where ⌘⏎ is Create & Invite.
                 // Only when the card is on screen: never from the clipboard, search, timer or evening views.
-                if event.keyCode == 36, event.modifierFlags.contains(.command), !self.app.locked, self.model.showsCard(self.app),
+                if event.keyCode == 36, event.modifierFlags.contains(.command), !AppModel.isNotchEdition, !self.app.locked, self.model.showsCard(self.app),
                    let first = self.app.pending.first {
                     Task { await self.app.approve(first) }
                     return nil
@@ -260,7 +260,7 @@ final class NotchController {
                 seen = count
                 guard let self else { return }
                 self.model.mood = .done
-                if self.model.level != .open { self.show(.open, closingAfter: 60) }
+                if self.model.level != .open { self.show(.open, closingAfter: 60, tab: .timer) }
                 AccessibilityNotification.Announcement("\(app.finishedTimer?.label ?? "Timer") done").post()
                 try? await Task.sleep(for: .seconds(Tokens.Hold.done))
                 self.evaluateCue()
@@ -456,7 +456,7 @@ final class NotchController {
         }
         // 21:30: one evening nudge per day (§9.4), only when nothing else is speaking.
         let day = HabitDay.key(app.habitToday)
-        if cue == nil, app.eveningDue, eveningShown != day, model.level == .rest {
+        if !AppModel.isNotchEdition, cue == nil, app.eveningDue, eveningShown != day, model.level == .rest {
             eveningShown = day
             model.evening = true
             show(.peek, closingAfter: 10)
@@ -571,7 +571,12 @@ final class NotchController {
         return true
     }
 
-    private func show(_ level: NotchModel.Level, closingAfter seconds: Double?) {
+    private func show(_ level: NotchModel.Level, closingAfter seconds: Double?, tab: NotchTab = .today) {
+        if level == .open && AppModel.isNotchEdition {
+            if !model.meeting, !model.clipboarding, !model.searching { model.chatting = true; model.dayFirst = true }
+            UserDefaults.standard.set(tab.rawValue, forKey: "notch.tab")
+            panel?.allowsKey = true // takes the keyboard once clicked; doesn't steal it now
+        }
         set(level)
         autoPeeking = level == .peek
         autoOpened = level == .open
@@ -684,6 +689,7 @@ final class NotchController {
     /// ⌃⌥V or "Clipboard…": the history with the keyboard in its search field; again closes it.
     func toggleClipboard() {
         guard !showLockInstead() else { return }
+        if AppModel.isNotchEdition { return toggleTab(.pocket) }
         if model.level == .open && model.clipboarding { close(); return }
         model.chatting = false
         model.searching = false
@@ -700,11 +706,30 @@ final class NotchController {
     /// ⌃⌥K or "Search…": search with the keyboard in it; again closes it.
     func toggleSearch() {
         guard !showLockInstead() else { return }
+        if AppModel.isNotchEdition { return toggleTab(.notes) }
         if model.level == .open && model.searching { close(); return }
         model.chatting = false
         model.clipboarding = false
         model.meeting = false
         model.searching = true
+        if model.level == .open, let panel {
+            panel.allowsKey = true
+            panel.makeKey()
+        } else {
+            open()
+        }
+    }
+
+    /// Notch edition: a shortcut opens its tab, with the bar; pressed again while there, it closes.
+    private func toggleTab(_ tab: NotchTab) {
+        let here = UserDefaults.standard.string(forKey: "notch.tab") == tab.rawValue
+        if model.level == .open && here && model.chatting && model.dayFirst { close(); return }
+        UserDefaults.standard.set(tab.rawValue, forKey: "notch.tab")
+        model.clipboarding = false
+        model.searching = false
+        model.meeting = false
+        model.chatting = true
+        model.dayFirst = true
         if model.level == .open, let panel {
             panel.allowsKey = true
             panel.makeKey()
@@ -734,9 +759,10 @@ final class NotchController {
     func openChat() {
         guard !showLockInstead(), !model.meeting, !model.clipboarding, !model.searching else { return }
         if model.level == .open && model.chatting { return }
-        if app.meetDraft != nil {
+        if app.meetDraft != nil && !AppModel.isNotchEdition {
             model.meeting = true // a half-written invite comes back where it was left
-        } else if !(model.evening || app.eveningDue || app.timer != nil || app.finishedTimer != nil) {
+        } else if AppModel.isNotchEdition || !(model.evening || app.eveningDue || app.timer != nil || app.finishedTimer != nil) {
+            // Notch edition: the tabs hold the timer and the invite, so a click always brings the day and the bar.
             // The evening card and a running timer keep their own controls; otherwise the click opens the day and chat.
             model.chatting = true
             model.dayFirst = true
@@ -907,7 +933,7 @@ struct NotchView: View {
         if model.meeting, let draft = app.meetDraft {
             MeetPanel(app: app, done: close, shown: draft)
         } else if AppModel.isNotchEdition && showsTabs {
-            NotchTabsView(app: app, clipboard: clipboard, done: close)
+            NotchTabsView(app: app, clipboard: clipboard, done: close, openInvite: { [model] in model.chatting = false; model.meeting = true })
         } else if model.showsCard(app) {
             GlanceView(app: app, statusLine: statusLine, agenda: app.agenda, tasks: app.dueTasks, access: app.calendarAccess, now: now,
                        briefing: model.briefing, done: close,
@@ -953,8 +979,8 @@ struct NotchView: View {
                 .frame(width: model.size(for: .rest).width, height: model.notchSize.height)
                 .overlay(alignment: .bottomLeading) {
                     // Taking notes while the notch shows something else: a small red dot in the left ear.
-                    if app.noteTaker.isRunning && !notesStrip {
-                        Circle().fill(.red).frame(width: 5, height: 5).padding(.leading, 4).padding(.bottom, 5)
+                    if (app.noteTaker.isRunning || app.dictation.isListening) && !notesStrip {
+                        Circle().fill(app.noteTaker.isRunning ? .red : .blue).frame(width: 5, height: 5).padding(.leading, 4).padding(.bottom, 5)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -1303,6 +1329,13 @@ struct ChatPanel: View {
                                     HStack(spacing: 8) {
                                         PixelLoader(tint: .blue)
                                         Text("Thinking").font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.8))
+                                        if AppModel.isNotchEdition {
+                                            Spacer()
+                                            Button("Stop") { app.stopAsk() }.buttonStyle(PressStyle())
+                                                .font(.callout.weight(.medium))
+                                                .padding(.horizontal, 10).padding(.vertical, 3)
+                                                .background(.white.opacity(0.12), in: .capsule)
+                                        }
                                     }
                                     .id("thinking")
                                 }
@@ -1500,6 +1533,9 @@ struct SplitInput: View, Animatable {
         ("Timer", "timer", "timer "), ("Meet", "video", "meeting with "),
     ]
 
+    /// Notch edition: the pills start the typed commands ("/remind "), whose hint shows an example.
+    private static let slash = ["Task": "/task ", "Remind": "/remind ", "Note": "/note ", "Timer": "/timer ", "Meet": "/meet "]
+
     var animatableData: Double {
         get { progress }
         set { progress = newValue }
@@ -1565,7 +1601,7 @@ struct SplitInput: View, Animatable {
                                 notch.chatting = false
                                 return
                             }
-                            notch.input = pill.start
+                            notch.input = AppModel.isNotchEdition ? Self.slash[pill.title] ?? pill.start : pill.start
                             expanded = true
                             focused = true
                         } label: {

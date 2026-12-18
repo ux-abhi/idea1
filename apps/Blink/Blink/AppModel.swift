@@ -418,16 +418,23 @@ final class AppModel {
         thinking = true
         defer { thinking = false; streaming = nil }
         streaming = ""
-        let reply: String
-        if let key = GroqKey.current {
-            reply = await GroqChat.answer(message, history: history, context: context, about: self, key: key) { self.streaming = $0 }
-        } else if OnDeviceChat.problem == nil {
-            reply = await OnDeviceChat.answer(message, history: history, context: context, about: self) { self.streaming = $0 }
-        } else {
-            reply = "Add your free Groq key in Settings › AI, or turn on Apple Intelligence, and I can answer."
+        let work = Task { () -> String in
+            if let key = GroqKey.current {
+                return await GroqChat.answer(message, history: history, context: context, about: self, key: key) { self.streaming = $0 }
+            } else if OnDeviceChat.problem == nil {
+                return await OnDeviceChat.answer(message, history: history, context: context, about: self) { self.streaming = $0 }
+            }
+            return "Add your free Groq key in Settings › AI, or turn on Apple Intelligence, and I can answer."
         }
-        chat.append(.init(role: .assistant, text: reply))
+        askWork = work
+        let reply = await work.value
+        askWork = nil
+        chat.append(.init(role: .assistant, text: work.isCancelled ? "Stopped." : reply))
     }
+
+    /// The answer being worked out on this Mac or at Groq, so Stop can cancel it.
+    private var askWork: Task<String, Never>?
+    func stopAsk() { askWork?.cancel() }
 
     /// Notch edition: nothing of Blink shows until someone signs in (the eyes stay, and lead to Settings › Account).
     var needsAccount: Bool { Self.isNotchEdition && accountEmail == nil && !Self.showingSample }
@@ -1529,7 +1536,7 @@ final class AppModel {
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty, !thinking else { return }
         // "Plan my week" opens the planner in Habits & Goals instead of a chat answer.
-        if message.lowercased().trimmingCharacters(in: .punctuationCharacters).hasPrefix("plan my week") {
+        if !Self.isNotchEdition, message.lowercased().trimmingCharacters(in: .punctuationCharacters).hasPrefix("plan my week") {
             #if os(macOS)
             showWindow()
             #endif
