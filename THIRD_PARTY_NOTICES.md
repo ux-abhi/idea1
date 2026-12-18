@@ -22,6 +22,7 @@ Pinned in `apps/Blink/BlinkKit/Package.resolved`.
 | MLXUtilsLibrary (via KokoroSwift; reads voices.npz) | 0.0.6 | Apache-2.0 | https://github.com/mlalma/MLXUtilsLibrary |
 | ZIPFoundation (via MLXUtilsLibrary) | 0.9.20 | MIT | https://github.com/weichsel/ZIPFoundation |
 | swift-numerics (via MLX Swift) | 1.1.1 | Apache-2.0 | https://github.com/apple/swift-numerics |
+| Sparkle (updates, Blink for Users only; resolved by the Xcode project) | 2.11.0 | MIT (bundled parts: BSD/zlib-style, see its LICENSE) | https://github.com/sparkle-project/Sparkle |
 | Kokoro-82M voices (six bundled in `BlinkVoice/Resources/voices.npz`) | v1.0 | Apache-2.0 | https://huggingface.co/hexgrad/Kokoro-82M |
 | Kokoro-82M model (downloaded on first use, not bundled; checksum-verified) | v1.0, MLX bf16 | Apache-2.0 | https://huggingface.co/mlx-community/Kokoro-82M-bf16 |
 

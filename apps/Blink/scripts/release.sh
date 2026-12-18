@@ -74,5 +74,30 @@ spctl -a -t exec -vv "$APP"
 shasum -a 256 "$DMG" | tee "$DMG.sha256"
 # The site links to a fixed name; keep a copy under it.
 cp "$DMG" "$OUT/$FILE.dmg"
+if [ "$FILE" = Blink-for-Users ]; then
+  # Sparkle's feed: the update signed with the key in this Mac's login Keychain (generate_keys --account blink-for-users).
+  SIGN=$(find build ~/Library/Developer/Xcode/DerivedData -path '*artifacts/sparkle/Sparkle/bin/sign_update' 2>/dev/null | head -1)
+  [ -n "$SIGN" ] || { echo "error: Sparkle's sign_update not found; build the app once in Xcode"; exit 1; }
+  ATTRS=$("$SIGN" --account blink-for-users "$DMG")
+  BUILD=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$APP/Contents/Info.plist")
+  MIN=$(/usr/libexec/PlistBuddy -c "Print LSMinimumSystemVersion" "$APP/Contents/Info.plist")
+  cat > "$OUT/appcast.xml" <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+<channel>
+<title>Blink for Users</title>
+<item>
+<title>Blink $VERSION</title>
+<pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+<sparkle:version>$BUILD</sparkle:version>
+<sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>$MIN</sparkle:minimumSystemVersion>
+<enclosure url="https://downloads.blinkk.app/$FILE-$VERSION.dmg" $ATTRS type="application/octet-stream"/>
+</item>
+</channel>
+</rss>
+XML
+  echo "Wrote $OUT/appcast.xml: upload $FILE-$VERSION.dmg, $FILE.dmg and appcast.xml (see marketing/site/README.md)"
+fi
 rm -rf "$OUT/Blink.xcarchive" "$OUT/export" "$OUT/export.plist" "$STAGE"
 echo "Built $DMG"

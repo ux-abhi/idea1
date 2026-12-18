@@ -213,6 +213,9 @@ private struct AccountPage: View {
                 } header: { Text("About Blink") } footer: {
                     Text("Your notes, tasks and habits are saved on this Mac. Nothing goes to a Pexilim server.")
                 }
+                #if NOTCH_EDITION
+                UpdatesSection()
+                #endif
             } else {
                 Section {
                     Button {

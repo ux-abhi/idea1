@@ -99,6 +99,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.onboardingOpener = { [weak self] in self?.showOnboarding() }
             // Blink for Users opens at login unless someone turns it off: set once, the first time it runs, so turning it
             // off in Settings (or System Settings › Login Items) sticks.
+            #if NOTCH_EDITION
+            _ = Updater.controller // starts Sparkle's daily check
+            #endif
             if !UserDefaults.standard.bool(forKey: "user.loginItem.defaulted") {
                 UserDefaults.standard.set(true, forKey: "user.loginItem.defaulted")
                 LoginItem.set(true)

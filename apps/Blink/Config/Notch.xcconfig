@@ -13,5 +13,10 @@ INFOPLIST_KEY_NSAppleEventsUsageDescription = Blink keeps your notes in Apple No
 INFOPLIST_KEY_NSLocationUsageDescription = Blink shows the weather where you are in the notch. It only needs your approximate location.
 INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = Blink shows the weather where you are in the notch. It only needs your approximate location.
 // Blink for Users ships on its own version; the owner's Blink keeps Base.xcconfig's.
-MARKETING_VERSION = 0.2
-CURRENT_PROJECT_VERSION = 2
+MARKETING_VERSION = 0.3
+CURRENT_PROJECT_VERSION = 3
+// Sparkle: where Blink for Users looks for updates, and the public half of the key that signs them. The private
+// half is in the release Mac's login Keychain (account "blink-for-users"); scripts/release.sh signs with it.
+SPARKLE_FEED_URL = https:/$()/downloads.blinkk.app/appcast.xml
+SPARKLE_PUBLIC_KEY = bpSJk2QXiPGIf2Y5kwf8puX0Nqn+TykIGqnoyFj29HM=
+SPARKLE_INSTALLER_SERVICE = YES

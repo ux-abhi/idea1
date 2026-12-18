@@ -12,6 +12,7 @@
 		B1A000000000000000000044 /* functions in Resources */ = {isa = PBXBuildFile; fileRef = B1A000000000000000000042 /* functions */; };
 		B1A000000000000000000045 /* setup in Resources */ = {isa = PBXBuildFile; fileRef = B1A000000000000000000043 /* setup */; };
 		B1A000000000000000000062 /* BlinkVoice in Frameworks */ = {isa = PBXBuildFile; productRef = B1A000000000000000000060 /* BlinkVoice */; };
+		B1A0000000000000000000B2 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = B1A0000000000000000000B1 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -55,6 +56,7 @@
 			files = (
 				B1A000000000000000000001 /* BlinkKit in Frameworks */,
 				B1A000000000000000000062 /* BlinkVoice in Frameworks */,
+				B1A0000000000000000000B2 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -123,6 +125,7 @@
 			packageProductDependencies = (
 				B1A000000000000000000020 /* BlinkKit */,
 				B1A000000000000000000060 /* BlinkVoice */,
+				B1A0000000000000000000B1 /* Sparkle */,
 			);
 			productName = Blink;
 			productReference = B1A000000000000000000002 /* Blink.app */;
@@ -175,6 +178,7 @@
 			packageReferences = (
 				B1A000000000000000000021 /* XCLocalSwiftPackageReference "BlinkKit" */,
 				B1A000000000000000000061 /* XCLocalSwiftPackageReference "BlinkVoice" */,
+				B1A0000000000000000000B0 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B1A000000000000000000008 /* Products */;
@@ -430,6 +434,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B1A0000000000000000000B0 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.6.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		B1A000000000000000000020 /* BlinkKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -438,6 +453,11 @@
 		B1A000000000000000000060 /* BlinkVoice */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BlinkVoice;
+		};
+		B1A0000000000000000000B1 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B1A0000000000000000000B0 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
