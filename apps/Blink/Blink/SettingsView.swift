@@ -188,6 +188,13 @@ struct ServerSettings: View {
                     Text("Blink made this when it set up your server. Save it in Passwords to sign in on another Mac. Lost it? Reset it in Supabase › Authentication › Users.")
                 }
             }
+            if model.onCloud {
+                Section {
+                    Button("Send Feedback…") { model.openFeedback() }
+                } footer: {
+                    Text("A bug, an idea, or how Blink is going. Every note is read.")
+                }
+            }
             Section {
                 Button("Sign Out…") { confirmSignOut = true }
             }

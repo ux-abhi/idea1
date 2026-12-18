@@ -1416,6 +1416,9 @@ final class AppModel {
         let failed: Bool
     }
     private(set) var notice: Notice?
+    /// The Send Feedback sheet on the main window, and the rating picked on the "How's Blink so far?" card.
+    var feedbackOpen = false
+    var feedbackRating: Int?
 
     /// A short notice in the notch ("Added to Blink: …").
     func announce(_ text: String, failed: Bool = false) { notice = Notice(text: text, failed: failed) }

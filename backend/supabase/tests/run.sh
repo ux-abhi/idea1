@@ -3,6 +3,9 @@
 # Usage: backend/supabase/tests/run.sh   (needs Docker, or set DATABASE_URL to an empty database)
 set -euo pipefail
 dir="$(cd "$(dirname "$0")/.." && pwd)"
+# Homebrew's libpq keeps psql off PATH; without psql the wait below would loop forever.
+[[ -d /opt/homebrew/opt/libpq/bin ]] && PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+command -v psql >/dev/null || { echo "error: psql not found (brew install libpq)"; exit 1; }
 if [[ -z "${DATABASE_URL:-}" ]]; then
   name="blink-test-$$"
   docker run -d --rm --name "$name" -e POSTGRES_PASSWORD=test -p 54329:5432 pgvector/pgvector:pg17 >/dev/null

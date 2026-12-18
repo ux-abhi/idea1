@@ -1790,3 +1790,14 @@ extension Tokens {
     }
 }
 
+
+@Suite struct FeedbackAskTests {
+    @Test func asksAfterThreeDaysThenOnceMoreAfterTwoWeeks() {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        #expect(!FeedbackAsk.isDue(daysUsed: 2, timesShown: 0, lastShown: nil, now: now))
+        #expect(FeedbackAsk.isDue(daysUsed: 3, timesShown: 0, lastShown: nil, now: now))
+        #expect(!FeedbackAsk.isDue(daysUsed: 9, timesShown: 1, lastShown: now.addingTimeInterval(-13 * 86_400), now: now))
+        #expect(FeedbackAsk.isDue(daysUsed: 9, timesShown: 1, lastShown: now.addingTimeInterval(-14 * 86_400), now: now))
+        #expect(!FeedbackAsk.isDue(daysUsed: 40, timesShown: 2, lastShown: nil, now: now))
+    }
+}

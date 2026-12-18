@@ -34,6 +34,9 @@ struct BlinkApp: App {
             HelpCommands()
             // ⌘, opens Settings in the Blink window (a sheet), so a full-screen window stays put.
             CommandGroup(replacing: .appSettings) { Button("Settings…") { model.openSettings() }.keyboardShortcut(",") }
+            CommandGroup(after: .help) {
+                if model.onCloud { Button("Send Feedback…") { model.openFeedback() }.disabled(model.email == nil) }
+            }
         }
         #endif
 

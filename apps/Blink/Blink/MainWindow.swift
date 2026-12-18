@@ -173,6 +173,8 @@ struct MainWindow: View {
                 }
         }
         .overlay(alignment: .bottom) { UndoToast() }
+        .overlay(alignment: .bottomTrailing) { if tourDone { FeedbackCard() } }
+        .sheet(isPresented: $model.feedbackOpen) { FeedbackSheet(rating: model.feedbackRating) }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
         .task { if !tourDone { openWindow(id: "tour") } }
         .background { pageShortcuts }

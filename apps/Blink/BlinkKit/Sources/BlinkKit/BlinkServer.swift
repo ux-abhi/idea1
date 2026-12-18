@@ -72,6 +72,17 @@ public final class BlinkServer: Sendable {
         return session.user.email ?? ""
     }
 
+    /// Feedback from the app (Blink Cloud's feedback table): only added, never read back.
+    public func sendFeedback(rating: Int?, message: String, appVersion: String, osVersion: String) async throws {
+        struct Row: Encodable { let rating: Int?; let message: String?; let app_version: String; let os_version: String }
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await client.from("feedback")
+            .insert(Row(rating: rating, message: text.isEmpty ? nil : String(text.prefix(2000)),
+                        app_version: String(appVersion.prefix(40)), os_version: String(osVersion.prefix(40))),
+                    returning: .minimal)
+            .execute()
+    }
+
     /// Blink Cloud: emails a 6-digit code (a new address gets an account).
     public func sendCode(to email: String) async throws {
         try await client.auth.signInWithOTP(email: email.trimmingCharacters(in: .whitespaces).lowercased(), shouldCreateUser: true)
