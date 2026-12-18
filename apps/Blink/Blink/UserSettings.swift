@@ -139,8 +139,8 @@ private struct NotchPage: View {
     }
 }
 
-/// Sign in with Apple: the 7-day trial, and later the Yearly or Lifetime licence, belong to the account, not the Mac.
-/// Notes, tasks and habits never leave this Mac.
+/// Sign in with Apple: free during early access; the account only says who uses Blink, so Pexilim can reach them about
+/// Blink itself. Notes, tasks and habits never leave this Mac.
 private struct AccountPage: View {
     @Environment(AppModel.self) private var app
     @Environment(\.webAuthenticationSession) private var webAuth
@@ -152,12 +152,7 @@ private struct AccountPage: View {
             if let email = app.accountEmail {
                 Section {
                     LabeledContent("Signed in as", value: email)
-                    LabeledContent("Plan") {
-                        let days = app.trialDaysLeft
-                        Text(days > 0 ? "Trial, \(days) \(days == 1 ? "day" : "days") left" : "Trial ended")
-                    }
-                } footer: {
-                    Text("Yearly and Lifetime plans come after early access.")
+                    LabeledContent("Plan", value: "Free during early access")
                 }
                 Section { Button("Sign Out") { Task { await app.signOutOfAccount() } } }
             } else {
@@ -181,9 +176,9 @@ private struct AccountPage: View {
                         Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     }
                 } header: {
-                    Text("Start your 7-day trial")
+                    Text("Sign in to start")
                 } footer: {
-                    Text("Blink gets only your email, and you can hide it. Your notes, tasks and habits stay on this Mac.")
+                    Text("Blink is free during early access. It gets only your email, and you can hide it. Your notes, tasks and habits stay on this Mac.")
                 }
             }
         }

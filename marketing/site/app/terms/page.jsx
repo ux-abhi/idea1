@@ -21,8 +21,8 @@ export default function TermsPage() {
         <h2>Using Blink</h2>
         <p>Blink is made by Abhishek Jha, trading as Pexilim (“Pexilim”). You may use Blink on your own Macs, for yourself or your work. Blink stays Pexilim's software: please don't copy, sell or redistribute it, or pass off changed versions as Blink.</p>
 
-        <h2>Trial and licence</h2>
-        <p>You can try every feature free for 7 days after you sign in with Apple, with no card. To keep using Blink after that, you buy a yearly plan or a lifetime licence. Prices and the terms of each are shown before you buy. People with early access may get other terms, which we tell them by email.</p>
+        <h2>Price</h2>
+        <p>Blink is free during early access, every feature, with no card. If we ever charge for Blink, we'll tell you by email at least 30 days before, and the features you use today stay free.</p>
 
         <h2>Your accounts and costs</h2>
         <p>Blink works with services you choose yourself: Apple's Reminders, Notes and Calendar, and, if you add them, Groq and Google Calendar. Those accounts, their terms and any charges are between you and each provider.</p>

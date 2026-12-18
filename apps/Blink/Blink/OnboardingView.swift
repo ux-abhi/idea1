@@ -766,7 +766,7 @@ private struct AboutStep: View {
 
 // MARK: Blink for Users (notch edition)
 
-/// The notch edition's first run, in the same black window as Blink's: welcome, Sign in with Apple (starts the trial),
+/// The notch edition's first run, in the same black window as Blink's: welcome, Sign in with Apple,
 /// calendars, the Groq key, the shortcuts, then the tour. Nothing else of Blink shows until it's done.
 struct UserOnboarding: View {
     @Environment(AppModel.self) private var model
@@ -794,7 +794,7 @@ struct UserOnboarding: View {
                     case .account:
                         VStack(spacing: 28) {
                             HeroEyes(size: 0.8)
-                            StepCard(title: "Start your 7-day trial", subtitle: "Every part of Blink, free for 7 days. No card.") {
+                            StepCard(title: "Sign in to start", subtitle: "Every part of Blink is free during early access. No card.") {
                                 CloudSignIn()
                                 Text("Your notes, tasks and habits stay on this Mac.").font(.footnote).foregroundStyle(.tertiary)
                             }

@@ -24,7 +24,7 @@ export default function PrivacyPage() {
           <li>Your to-dos are saved in <strong>Apple Reminders</strong>, your notes in <strong>Apple Notes</strong> (in a folder called Blink), and your meetings come from <strong>your calendars</strong>. Apple's iCloud and Google keep them, under your accounts with them.</li>
           <li>Pocket (what you copy and drop on the notch), habits, timers and your settings stay on your Mac.</li>
           <li>Questions you ask and dictation go straight from your Mac to <strong>Groq</strong> with <strong>your</strong> key, or stay on your Mac with Apple's own model. Pexilim is never in between.</li>
-          <li>When you sign in with Apple, we keep a small account so your trial and licence follow you. It holds nothing else. <a href="#account">Details below</a>.</li>
+          <li>When you sign in with Apple, we keep a small account so we know who uses Blink. It holds nothing else. <a href="#account">Details below</a>.</li>
           <li>If you join the waitlist on this website, we keep your email to tell you when Blink is ready. <a href="#waitlist">Details below</a>.</li>
           <li>No ads, no analytics and no tracking in the app. This website sets no cookies and runs no analytics.</li>
         </ul>
@@ -37,7 +37,7 @@ export default function PrivacyPage() {
           <tr><th scope="row">Groq (optional)</th><td>If you add a Groq key, the recording you dictate, or the question you ask, is sent from your Mac to Groq with your key, and the text or answer comes back. So Blink can answer about your day, each question also carries the time, today's events, your open to-dos and reminders (titles and times only), the last few messages of the conversation and any text you asked about. Groq handles it under your account's terms with Groq. Without a key, Blink uses Apple's model on your Mac and nothing leaves it.</td></tr>
           <tr><th scope="row">Google (optional)</th><td>If you connect Google Calendar, Blink shows its events in the notch and books the Google Meet calls you ask for. See <a href="#google">Google Calendar</a> below.</td></tr>
           <tr><th scope="row">Music and Spotify</th><td>If you allow it, Blink asks Music or Spotify on your Mac what's playing, to show it in the notch. Nothing about it leaves your Mac.</td></tr>
-          <tr><th scope="row">Pexilim</th><td>Only your account for the trial and licence, described below. No copy of your to-dos, notes, calendar, habits, Pocket or questions, no admin access to them, no telemetry. Separately, the waitlist, if you join it.</td></tr>
+          <tr><th scope="row">Pexilim</th><td>Only your account, described below. No copy of your to-dos, notes, calendar, habits, Pocket or questions, no admin access to them, no telemetry. Separately, the waitlist, if you join it.</td></tr>
           </tbody>
         </table>
 
@@ -56,7 +56,7 @@ export default function PrivacyPage() {
         </ul>
 
         <h2 id="account">Your account</h2>
-        <p>When you sign in with Apple, Pexilim keeps a small account so your 7-day trial and, later, your licence belong to you and not to one Mac. It holds the identifier Apple gives us for you, the email address Apple shares (which can be a private relay address if you choose “Hide My Email”), when you signed in and when your trial started. It's stored on Pexilim's Supabase server in Frankfurt, Germany. Nothing you do in Blink is added to it. To delete it, write to <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>; you can also stop Blink using Sign in with Apple in your Apple Account settings.</p>
+        <p>When you sign in with Apple, Pexilim keeps a small account so we know who uses Blink and can email you about Blink itself, such as important changes or the end of early access. We don't send you news about other products unless you ask for it. It holds the identifier Apple gives us for you, the email address Apple shares (which can be a private relay address if you choose “Hide My Email”) and when you signed in. It's stored on Pexilim's Supabase server in Frankfurt, Germany. Nothing you do in Blink is added to it. To delete it, write to <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>; you can also stop Blink using Sign in with Apple in your Apple Account settings.</p>
 
         <h2 id="website">This website</h2>
         <p>www.blinkk.app is a set of static pages. It sets no cookies and runs no analytics. The only thing it sends anywhere is the waitlist form, when you submit it. Everything it uses, the fonts and the animation library, is served from this site itself, so no company other than our host sees your visit. Like any web server, our host receives your IP address to send you the pages.</p>

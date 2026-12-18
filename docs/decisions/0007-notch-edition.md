@@ -24,9 +24,13 @@ early-access users are to get it as soon as possible.
    the fallback. Google Meet signs in on the Mac (Google's desktop flow) and keeps the token in the Keychain.
 5. **Removed from the user app:** Mail, Bulk Mail, Spaces, the AI agent (for now), and Blink Cloud for data.
    *Amended 2026-12-18:* Settings › Account offers Sign in with Apple (through Blink Cloud's existing Apple sign-in) so
-   the trial and the licence belong to the person, not the Mac. The account holds nothing else: notes, tasks, habits,
+   the trial and the licence belong to the person, not the Mac (no trial or licence since item 6 was replaced). The account holds nothing else: notes, tasks, habits,
    chat and sync never go to Blink Cloud.
-6. **Selling, after early access:** no free plan. A 7-day trial of every feature (no card), counted from the Apple sign-in, then Yearly or Lifetime with a Paddle licence key.
+6. ~~**Selling, after early access:** no free plan. A 7-day trial of every feature (no card), counted from the Apple sign-in, then Yearly or Lifetime with a Paddle licence key.~~
+   *Replaced 2026-12-18:* Blink for Users is **free**, every feature, no trial. It exists to bring users and credibility
+   to Blinkk; the paid product will be Blinkk Money. The Apple sign-in stays, to know who uses Blink and to reach them
+   about Blink itself; promotional email (e.g. about Blinkk Money) only with opt-in. If Blink for Users is ever
+   charged for, users get 30 days' notice by email and today's features stay free (terms, "Price").
 7. **Widgets in the notch first:** the Today tab shows widgets the user picks in Settings › Widgets (now playing,
    memory ring, CPU and battery, tasks today, next reminder; weather, disk space, network speed optional).
    The Blink Dock (a widget bar beside the Mac's Dock, not a replacement) is on hold until after launch.

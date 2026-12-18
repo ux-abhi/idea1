@@ -263,7 +263,7 @@ struct MenuBarContent: View {
 
     var body: some View {
         if model.needsAccount {
-            Button("Sign In to Start Your Trial…") { model.askToSignIn() }
+            Button("Sign In to Start…") { model.askToSignIn() }
             Divider()
             Button("Quit Blink") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } else {

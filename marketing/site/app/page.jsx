@@ -59,7 +59,7 @@ export default function Home() {
               <a className="btn" href="#waitlist">Get early access</a>
               <a className="btn ghost" href="#features">See what it does</a>
             </div>
-            <p className="cta-note hero-in">For MacBooks with a notch, on macOS 26. Try everything free for 7 days.</p>
+            <p className="cta-note hero-in">For MacBooks with a notch, on macOS 26. Free during early access.</p>
           </div>
 
           <div className="wrap">
@@ -313,7 +313,7 @@ export default function Home() {
                 <b>Only if you connect them</b><span>Called straight from your Mac</span>
               </div>
             </div>
-            <p className="pex"><span className="pex-chip">Pexilim</span>Not in the picture. Your sign-in only holds your trial and licence.</p>
+            <p className="pex"><span className="pex-chip">Pexilim</span>Not in the picture. Your sign-in only holds your email, so we know who uses Blink.</p>
 
             <ul className="facts">
               <li><svg aria-hidden="true"><use href="#i-mac" /></svg>Pocket never leaves your Mac</li>
@@ -348,13 +348,13 @@ export default function Home() {
                   <div className="step-art art-server" aria-hidden="true">
                     <span className="sb-btn">Sign in with Apple</span>
                     <ul className="progress">
-                      <li className="ok">Your 7 days start</li>
+                      <li className="ok">Free, every feature</li>
                       <li className="ok">No card needed</li>
                       <li className="ok">Nothing else is stored</li>
                     </ul>
                   </div>
                   <b>Sign in with Apple.</b>
-                  <span>So your trial and licence follow you to a new Mac. Your email can stay hidden.</span>
+                  <span>So we know who uses Blink and can tell you what changes. Your email can stay hidden.</span>
                 </li>
                 <li className="step">
                   <div className="step-art art-notch" aria-hidden="true">
@@ -376,10 +376,10 @@ export default function Home() {
             <div className="head"><h2 id="faq-title">Questions.</h2><p className="sub">Something missing? Write to <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>.</p></div>
             <div className="faq">
               <details><summary>When can I get it?</summary><p>Blink is opening to the first 100 people. <a href="#waitlist">Get early access</a>, and once those spots are taken, join the waitlist and we'll email you when we let more people in.</p></details>
-              <details><summary>What does it cost?</summary><p>You can try everything free for 7 days, with no card. After that, Blink is a yearly plan or a one-time lifetime licence. We'll share the prices before the trial ends.</p></details>
+              <details><summary>What does it cost?</summary><p>Nothing. Blink is free during early access, every feature, with no card. If that ever changes, we'll tell you by email well before, and what you use today stays free.</p></details>
               <details><summary>Which Macs does it run on?</summary><p>MacBooks with a notch, running macOS 26 or later.</p></details>
               <details><summary>What if I lose my Mac?</summary><p>Your to-dos are in Apple Reminders, your notes in Apple Notes and your meetings in your calendars, so iCloud and Google keep them. Sign in on a new Mac and they're back in the notch. Habits and Pocket stay on the Mac they were made on.</p></details>
-              <details><summary>Is my data safe?</summary><p>Blink has no server for your things. To-dos, notes and calendar stay in Apple's own apps and your iCloud. Questions you ask and dictation go straight from your Mac to Groq with your own key, or stay on your Mac with Apple's model. Your sign-in holds only your trial and licence. See the <a href="/privacy">privacy policy</a> for the details.</p></details>
+              <details><summary>Is my data safe?</summary><p>Blink has no server for your things. To-dos, notes and calendar stay in Apple's own apps and your iCloud. Questions you ask and dictation go straight from your Mac to Groq with your own key, or stay on your Mac with Apple's model. Your sign-in holds only your email. See the <a href="/privacy">privacy policy</a> for the details.</p></details>
               <details><summary>Do I need an AI key?</summary><p>No. Without one, Blink uses Apple's model on your Mac. A free Groq key makes answers faster and dictation much better at Hindi, Hinglish and accents. Setup shows you how to get one in a minute.</p></details>
               <details><summary>Does Blink use my Google account?</summary><p>Only if you connect it, in Settings › Calendar. Blink then shows your Google Calendar events in the notch and can book a Google Meet call when you ask, so Google emails the invites. The sign-in stays in your Mac's Keychain. Blink doesn't read your mail or files, never sells or shares Google data, and never uses it for ads or to train AI. Details are in the <a href="/privacy#google">privacy policy</a>.</p></details>
               <details><summary>Is there an iPhone app?</summary><p>Not yet. Your to-dos and notes already reach your iPhone through Apple Reminders and Notes.</p></details>

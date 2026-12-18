@@ -350,7 +350,7 @@ final class AppModel {
         #endif
     }
 
-    /// Notch edition (ADR-0007 amended): a Blink Cloud account for the trial and licence only. Never set as `server`,
+    /// Notch edition (ADR-0007 amended): a Blink Cloud account that only says who uses Blink. Never set as `server`,
     /// so nothing else (notes, chat, sync) reaches Blink Cloud.
     private(set) var cloudAccount: BlinkServer?
     /// The signed-in Apple account's email (or Apple's private relay address); nil when signed out.
@@ -558,10 +558,6 @@ final class AppModel {
 
     /// Days left of the 7-day Pro trial on Blink Cloud (ProTrial); 0 on an own server or once it's over.
     var trialDaysLeft: Int {
-        if Self.isNotchEdition {
-            guard accountEmail != nil, let created = cloudAccount?.accountCreated else { return 0 }
-            return ProTrial.daysLeft(accountCreated: created)
-        }
         guard onCloud, let created = server?.accountCreated else { return 0 }
         return ProTrial.daysLeft(accountCreated: created)
     }
@@ -585,7 +581,7 @@ final class AppModel {
         guard let server = Self.isNotchEdition ? cloudAccount : server else { return nil }
         do {
             let account = try await attempt(server)
-            if Self.isNotchEdition { accountEmail = account; return nil } // the account holds the trial and licence only
+            if Self.isNotchEdition { accountEmail = account; return nil } // the account says who uses Blink, nothing else
             Self.noteSignedIn(account)
             email = account
             signInNotice = nil
