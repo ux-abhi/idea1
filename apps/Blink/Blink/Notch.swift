@@ -1490,6 +1490,8 @@ struct SplitInput: View, Animatable {
     @FocusState private var focused: Bool
     /// The box was clicked (or a pill was): it takes the whole bar and the pills step aside until it's empty again.
     @State private var expanded = false
+    @AppStorage("notch.tab") private var notchTab = NotchTab.today
+    @AppStorage(NotchTabsShown.key) private var hiddenTabs = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Ready-made starts for the common actions; a click puts the words in the box, the rest is typed.
@@ -1558,6 +1560,11 @@ struct SplitInput: View, Animatable {
                 HStack(spacing: 6) {
                     ForEach(Self.pills, id: \.title) { pill in
                         Button {
+                            if AppModel.isNotchEdition && pill.title == "Timer" && !NotchTabsShown.hidden(hiddenTabs).contains(.timer) {
+                                notchTab = .timer // the Timer tab has the buttons; nothing to type
+                                notch.chatting = false
+                                return
+                            }
                             notch.input = pill.start
                             expanded = true
                             focused = true
@@ -1569,7 +1576,7 @@ struct SplitInput: View, Animatable {
                                 .foregroundStyle(.white.opacity(0.9))
                         }
                         .buttonStyle(.plain)
-                        .help("Starts “\(pill.start.trimmingCharacters(in: .whitespaces))…”")
+                        .help(AppModel.isNotchEdition && pill.title == "Timer" ? "Open the timer" : "Starts “\(pill.start.trimmingCharacters(in: .whitespaces))…”")
                     }
                 }
                 .fixedSize()

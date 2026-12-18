@@ -36,6 +36,11 @@ struct NotchTabsView: View {
     var body: some View {
         VStack(spacing: 12) {
             tabRow
+            // A running or finished timer stays in reach from every tab: pause, stop, or jump to the Timer tab.
+            if tab != .timer, app.timer != nil || app.finishedTimer != nil {
+                TimerStrip(app: app) { withAnimation(reduceMotion ? nil : .smooth) { tab = .timer } }
+                    .transition(.opacity)
+            }
             page
                 .id(tab)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
@@ -511,6 +516,55 @@ private struct IconEditor: View {
     }
 }
 
+/// One line for a running or finished timer, shown above the other tabs.
+private struct TimerStrip: View {
+    let app: AppModel
+    let open: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: open) {
+                HStack(spacing: 8) {
+                    Image(systemName: app.timer?.kind == .focus ? "brain.head.profile" : "timer").foregroundStyle(.mint)
+                    if let timer = app.timer {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(FocusTimer.clock(timer.remaining(now: context.date)))
+                                .font(.headline.monospacedDigit())
+                                .contentTransition(.numericText(countsDown: true))
+                        }
+                        Text(timer.isPaused ? "Paused" : timer.label).font(.callout).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    } else if let done = app.finishedTimer {
+                        Text(done.kind == .timer ? "Time's up" : done.kind == .focus ? "Focus done" : "Break's over").font(.headline)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(PressStyle())
+            .help("Open the timer")
+            if let timer = app.timer {
+                iconButton(timer.isPaused ? "Resume" : "Pause", timer.isPaused ? "play.fill" : "pause.fill") {
+                    timer.isPaused ? app.resumeTimer() : app.pauseTimer()
+                }
+                iconButton("Stop", "stop.fill") { app.stopTimer() }
+            } else {
+                iconButton("Done", "checkmark") { app.dismissFinishedTimer() }
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(.white.opacity(0.08), in: .capsule)
+    }
+
+    private func iconButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: action)
+            .labelStyle(.iconOnly)
+            .buttonStyle(PressStyle())
+            .frame(width: 30, height: 30)
+            .background(.white.opacity(0.12), in: .circle)
+            .help(title)
+    }
+}
+
 private struct TimerPage: View {
     let app: AppModel
     var body: some View {
@@ -523,11 +577,18 @@ private struct TimerPage: View {
                     chip("Focus 25") { app.startFocus() }
                     ForEach([5, 10, 15, 30, 60], id: \.self) { m in chip("\(m) min") { app.startTimer(minutes: Double(m)) } }
                 }
-                Text("Or type “timer 20” in the bar.").font(.callout).foregroundStyle(.white.opacity(0.5))
+                HStack(spacing: 10) {
+                    Stepper("\(minutes) min", value: $minutes, in: 1...240, step: minutes < 10 ? 1 : 5)
+                        .monospacedDigit()
+                    chip("Start") { app.startTimer(minutes: Double(minutes)) }
+                }
+                .font(.callout)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+
+    @AppStorage("timer.customMinutes") private var minutes = 20
 
     private func chip(_ title: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
