@@ -100,6 +100,12 @@ struct NotchWidgetsView: View {
         app.todos.first { $0.timed && ($0.due.map { $0 > .now && Calendar.current.isDateInToday($0) } ?? false) }
     }
 
+    /// The first to-do that isn't already in the reminder widget, so the same thing never shows twice.
+    private var nextTodo: TodoEntry? {
+        let shownAsReminder = NotchWidget.shown(raw).contains(.reminder) ? nextReminder?.id : nil
+        return app.todos.first { $0.id != shownAsReminder }
+    }
+
     /// Only widgets that have something to show.
     private var visible: [NotchWidget] {
         NotchWidget.shown(raw).filter { widget in
@@ -107,7 +113,7 @@ struct NotchWidgetsView: View {
             case .meeting: nextMeeting != nil
             case .mac: true
             case .music: music != nil
-            case .todo: !app.todos.isEmpty
+            case .todo: nextTodo != nil
             case .reminder: nextReminder != nil
             }
         }
@@ -115,6 +121,10 @@ struct NotchWidgetsView: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            if visible.isEmpty {
+                Text("Nothing on right now. Turn on more widgets in Settings › Widgets.")
+                    .font(.callout).foregroundStyle(.white.opacity(0.5)).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+            }
             ForEach(NotchWidget.rows(visible), id: \.self) { row in
                 switch row {
                 case .wide(let one): widget(one)
@@ -152,7 +162,7 @@ struct NotchWidgetsView: View {
         switch widget {
         case .meeting: if let nextMeeting { MeetingWidget(event: nextMeeting) }
         case .music: if let track = music { MusicWidget(track: track) { music = await NowPlaying.current() } }
-        case .todo: if let first = app.todos.first { TodoWidget(todo: first, count: app.todos.count) { Task { await app.complete(id: first.id) } } }
+        case .todo: if let first = nextTodo { TodoWidget(todo: first, count: app.todos.count) { Task { await app.complete(id: first.id) } } }
         case .reminder: if let nextReminder { ReminderWidget(app: app, todo: nextReminder) }
         case .mac: MacHealthCard().widgetCard()
         }
@@ -184,6 +194,7 @@ extension View {
 
 private func until(_ date: Date) -> String {
     let minutes = max(0, Int(date.timeIntervalSinceNow / 60))
+    if minutes == 0 { return "now" }
     return minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60)"
 }
 
@@ -314,7 +325,7 @@ private struct ReminderWidget: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text("REMIND").font(.caption2.weight(.bold)).foregroundStyle(.orange)
-                        Text("in \(todo.due.map(until) ?? "") · \(todo.due?.formatted(date: .omitted, time: .shortened) ?? "")")
+                        Text("\(todo.due.map { let left = until($0); return left == "now" ? left : "in \(left)" } ?? "") · \(todo.due?.formatted(date: .omitted, time: .shortened) ?? "")")
                             .font(.caption2).foregroundStyle(.white.opacity(0.6))
                     }
                     Text(todo.title).font(.callout.weight(.semibold)).lineLimit(1)

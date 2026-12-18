@@ -350,8 +350,8 @@ struct HabitWeek: View {
             .accessibilityHidden(true)
             ScrollView {
                 VStack(spacing: 6) {
-                    ForEach(Array(app.habits.enumerated()), id: \.element.id) { index, habit in
-                        row(habit, tint: Self.tints[index % Self.tints.count])
+                    ForEach(app.habits) { habit in
+                        row(habit, tint: Self.tint(for: habit.id))
                     }
                 }
             }
@@ -365,11 +365,10 @@ struct HabitWeek: View {
 
     private static let cell: CGFloat = 25
 
-    /// "15 – 21 Dec", or "29 Dec – 4 Jan" across months.
+    /// "15–21 Dec", "29 Dec – 4 Jan" across months, in the Mac's own date style.
     private var range: String {
         guard let first = days.first, let last = days.last else { return "" }
-        let sameMonth = Calendar.current.isDate(first, equalTo: last, toGranularity: .month)
-        return "\(first.formatted(sameMonth ? .dateTime.day() : .dateTime.day().month(.abbreviated))) – \(last.formatted(.dateTime.day().month(.abbreviated)))"
+        return (first..<last).formatted(.interval.day().month(.abbreviated))
     }
 
     private func row(_ habit: Habit, tint: Color) -> some View {
@@ -377,6 +376,10 @@ struct HabitWeek: View {
         return HStack(spacing: 0) {
             icon(habit, tint: tint)
             Text(habit.name).font(.body.weight(.medium)).lineLimit(1).padding(.leading, 10)
+                .contextMenu {
+                    Button("Remove Habit", role: .destructive) { Task { await app.archive(habit) } } // with Undo
+                }
+                .help("Right-click to remove")
             Spacer(minLength: 8)
             ForEach(Array(days.enumerated()), id: \.offset) { i, day in
                 box(habit, day: day, answer: answers[i], tint: tint,
@@ -456,6 +459,11 @@ struct HabitWeek: View {
                 iconsRaw = Self.raw(icons)
             }
         }
+    }
+
+    /// A colour that stays with the habit (from its id), so removing another habit doesn't repaint the rest.
+    static func tint(for id: String) -> Color {
+        tints[id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % tints.count]
     }
 
     /// The first letter, capitalised ("Drink water" → "D").

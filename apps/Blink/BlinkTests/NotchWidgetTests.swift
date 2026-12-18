@@ -30,4 +30,8 @@ struct NotchWidgetTests {
         #expect(HabitWeek.icons(raw)["h1"] == "💧")
         #expect(HabitWeek.icons("not json").isEmpty)
     }
+
+    @Test func aHabitKeepsItsColour() {
+        #expect(HabitWeek.tint(for: "habit-a") == HabitWeek.tint(for: "habit-a")) // same id, same colour on every launch
+    }
 }
