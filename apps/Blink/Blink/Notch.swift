@@ -145,6 +145,15 @@ final class NotchController {
                 // Not while Touch ID or the server works on a meeting: its sheet's buttons count as "outside".
                 if self?.model.level == .open, self?.app.creatingMeet == false { self?.close() }
             },
+            // Blink for Users: the same for Blink's own other windows (Settings, onboarding), which the global monitor never sees. Not the
+            // notch's popovers (habit calendar, icon picker): they are its child windows.
+            NSEvent.addLocalMonitorForEvents(matching: AppModel.isNotchEdition ? [.leftMouseDown, .rightMouseDown] : []) { [weak self] event in
+                guard let self, self.model.level == .open, !self.app.creatingMeet, let window = event.window else { return event }
+                let ownsIt = window === self.panel || window.parent === self.panel
+                    || String(describing: type(of: window)).contains("Popover")
+                if !ownsIt { self.close() }
+                return event
+            },
             NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 // Only keys typed in the notch itself: ⌘⏎ in another Blink window must never approve a real card.
                 guard let self, self.model.level == .open, event.window === self.panel else { return event }
