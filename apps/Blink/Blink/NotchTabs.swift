@@ -288,7 +288,8 @@ private struct NotesPage: View {
                 }
                 ScrollView {
                     VStack(spacing: 6) {
-                        if app.notes.isEmpty { EmptyLine(text: "Notes you write stay on this Mac.") }
+                        if let problem = app.appleNotesProblem { EmptyLine(text: problem) }
+                        if app.notes.isEmpty { EmptyLine(text: "Notes you write are kept in Apple Notes, in a Blink folder, so they reach your iPhone too.") }
                         ForEach(app.notes) { note in
                             Button { editing = note.id } label: {
                                 Row(title: note.title.isEmpty ? "New note" : note.title,
@@ -303,6 +304,7 @@ private struct NotesPage: View {
                 .frame(maxHeight: tabListHeight)
                 .fixedSize(horizontal: false, vertical: true)
             }
+            .task { await app.syncAppleNotes() } // picks up what changed in Notes since
         }
     }
 }

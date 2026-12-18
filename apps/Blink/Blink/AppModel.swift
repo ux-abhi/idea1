@@ -356,6 +356,60 @@ final class AppModel {
     /// The signed-in Apple account's email (or Apple's private relay address); nil when signed out.
     private(set) var accountEmail: String?
 
+    #if os(macOS)
+    // MARK: Apple Notes (notch edition)
+
+    /// Blink note id → its note in Apple Notes.
+    private(set) var noteLinks: [String: String] = UserDefaults.standard.dictionary(forKey: "notes.appleLinks") as? [String: String] ?? [:] {
+        didSet { UserDefaults.standard.set(noteLinks, forKey: "notes.appleLinks") }
+    }
+    /// Set when Notes can't be reached (not allowed): notes then stay on this Mac, and the Notes tab says how to fix it.
+    private(set) var appleNotesProblem: String?
+    private var notePushes: [String: Task<Void, Never>] = [:]
+    private var syncingNotes = false
+
+    /// Reads the Blink folder in Notes and brings both sides together; pushes notes Notes doesn't have yet.
+    func syncAppleNotes() async {
+        guard Self.isNotchEdition, !Self.showingSample, !syncingNotes else { return }
+        syncingNotes = true
+        defer { syncingNotes = false }
+        do {
+            let apple = try await AppleNotes.list()
+            let merged = NotesMerge.merge(local: notes, links: noteLinks, apple: apple)
+            items = items.filter { $0.type != .note } + merged.notes
+            noteLinks = merged.links
+            appleNotesProblem = nil
+            for id in merged.toPush { await pushNote(id) }
+        } catch let problem as AppleNotes.Problem {
+            appleNotesProblem = problem.notAllowed
+                ? "Notes stay on this Mac until you allow Blink to use Notes in System Settings › Privacy & Security › Automation."
+                : "Couldn't reach Apple Notes, so notes stay on this Mac for now."
+        } catch {}
+    }
+
+    /// Writes a note to Notes a moment after typing stops, so each keystroke isn't a write.
+    private func pushNoteSoon(_ id: String) {
+        guard Self.isNotchEdition, !Self.showingSample else { return }
+        notePushes[id]?.cancel()
+        notePushes[id] = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            await self?.pushNote(id)
+        }
+    }
+
+    private func pushNote(_ id: String) async {
+        guard let note = items.first(where: { $0.id == id && $0.type == .note }) else { return }
+        do {
+            if let appleID = noteLinks[id], try await AppleNotes.update(id: appleID, title: note.title, body: note.body) { return }
+            noteLinks[id] = try await AppleNotes.create(title: note.title, body: note.body) // new, or gone from Notes: made again
+            appleNotesProblem = nil
+        } catch let problem as AppleNotes.Problem {
+            if problem.notAllowed { appleNotesProblem = "Notes stay on this Mac until you allow Blink to use Notes in System Settings › Privacy & Security › Automation." }
+        } catch {}
+    }
+    #endif
+
     /// Notch edition chat: Groq with the user's key, else Apple's on-device model; nothing goes through a server.
     private func askOnThisMac(_ message: String, context: String?) async {
         let history = chat
@@ -419,6 +473,7 @@ final class AppModel {
             screen = .home
             #if os(macOS)
             googleAccount = GoogleCalendar.email
+            Task { await syncAppleNotes() }
             #endif
             if calendarAccess == .granted { await startCalendar() }
             #if os(macOS)
@@ -891,6 +946,9 @@ final class AppModel {
         let item = BlinkItem(id: UUID().uuidString.lowercased(), type: type, title: title, body: body, dueAt: due, spaceID: space)
         items.insert(item, at: 0)
         unsaved.insert(item.id)
+        #if os(macOS)
+        if type == .note { pushNoteSoon(item.id) }
+        #endif
         Task { await save(item.id) }
         return item
     }
@@ -902,6 +960,9 @@ final class AppModel {
         changed.updatedAt = .now
         items[index] = changed
         unsaved.insert(item.id)
+        #if os(macOS)
+        if item.type == .note { pushNoteSoon(item.id) }
+        #endif
     }
 
     func save(_ id: String) async {
@@ -1104,7 +1165,14 @@ final class AppModel {
     }
 
     func delete(_ item: BlinkItem) async {
-        if Self.isNotchEdition { items.removeAll { $0.id == item.id }; unsaved.remove(item.id); return }
+        if Self.isNotchEdition {
+            items.removeAll { $0.id == item.id }
+            unsaved.remove(item.id)
+            #if os(macOS)
+            if let appleID = noteLinks.removeValue(forKey: item.id) { try? await AppleNotes.delete(id: appleID) }
+            #endif
+            return
+        }
         guard let server, let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items.remove(at: index)
         guard onServer.contains(item.id) else { unsaved.remove(item.id); return }

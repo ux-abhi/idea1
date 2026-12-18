@@ -7,13 +7,14 @@
 	<array>
 		<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	</array>
-	<!-- The Music widget asks Music and Spotify what's playing (NowPlaying.swift); macOS asks the user first. -->
+	<!-- Music and Spotify for the Music widget (NowPlaying.swift); Notes keeps the notes (AppleNotes.swift). macOS asks first. -->
 	<key>com.apple.security.automation.apple-events</key>
 	<true/>
 	<key>com.apple.security.temporary-exception.apple-events</key>
 	<array>
 		<string>com.apple.Music</string>
 		<string>com.spotify.client</string>
+		<string>com.apple.Notes</string>
 	</array>
 </dict>
 </plist>
