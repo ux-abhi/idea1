@@ -37,28 +37,6 @@ if (!reduce) {
   setTimeout(blink, 1600);
 }
 
-/* ---------- Film: click to play, with sound; the browser's controls pause it ---------- */
-const video = $("#film-video"), playBtn = $("#film-play");
-const playLabel = playBtn.querySelector("span:last-child");
-const playFilm = () => {
-  playBtn.hidden = true;
-  video.controls = true;
-  video.play().catch(() => {}); // the visitor can still press play in the controls
-};
-playBtn.addEventListener("click", playFilm);
-$("[data-play-film]").addEventListener("click", playFilm);
-// At the end: back to the poster with "Play again".
-video.addEventListener("ended", () => {
-  video.controls = false;
-  video.currentTime = 0;
-  playLabel.textContent = "Play again";
-  playBtn.hidden = false;
-});
-// Scrolled away while playing: pause (the controls resume it); sound shouldn't follow you down the page.
-new IntersectionObserver(([entry]) => {
-  if (!entry.isIntersecting && !video.paused) video.pause();
-}, { threshold: 0.25 }).observe(video);
-
 /* ---------- Moods ---------- */
 const moods = $$(".mood");
 for (const m of moods) new Image().src = `assets/eyes-${m.dataset.mood}.png`; // no flash on switch
@@ -85,143 +63,49 @@ for (const b of models) {
   });
 }
 
-/* ---------- Mail: click a row to teach Blink about the sender ---------- */
-const mail = $("#mail-list");
-for (const row of $$(".row", mail)) {
+/* ---------- To-do: click to tick one off ---------- */
+const todo = $("#todo-list");
+for (const row of $$(".row", todo)) {
   row.addEventListener("click", () => {
-    const imp = !row.classList.contains("imp");
-    row.classList.toggle("imp", imp);
-    row.setAttribute("aria-pressed", String(imp));
-    $(".verdict", row).textContent = imp ? "Important from now on" : "Not important from now on";
-    mail.classList.add("sorted");
+    const done = row.getAttribute("aria-pressed") !== "true";
+    row.setAttribute("aria-pressed", String(done));
+    $("#todo-count").textContent = done ? `${$(".t", row).textContent}, done.` : `${$(".t", row).textContent}, open again.`;
   });
 }
 
-/* ---------- Clipboard and search: real search boxes (at most `max` rows show, so the tile never grows) ---------- */
-const finder = (input, rows, count, max, text = (r) => r.textContent) => {
-  const list = rows[0].parentElement;
-  // announce: only for the visitor's own typing; the auto-demo stays silent for screen readers.
-  const filter = (announce = true) => {
-    const q = input.value.trim().toLowerCase();
-    let shown = 0, matches = 0;
-    for (const r of rows) {
-      const m = text(r).toLowerCase().includes(q);
-      r.hidden = !(m && shown < max);
-      shown += !r.hidden;
-      matches += m;
-    }
-    if (announce) count.textContent = q ? `${matches} match “${q}”.` : "";
-    list.toggleAttribute("data-none", !shown);
-    return shown;
-  };
-  filter(false);
-  list.style.minHeight = `${list.offsetHeight}px`; // keep the height of a full list
-  input.addEventListener("input", () => filter());
-  return filter;
-};
-const clipInput = $("#clip-search"), clipRows = $$("#clip-list li");
-const filterClips = finder(clipInput, clipRows, $("#clip-count"), 3);
-
-const findInput = $("#find-search"), findRows = $$("#find-list .hit");
-const selectHit = (dir) => {
-  const shown = findRows.filter((r) => !r.hidden);
-  const at = shown.findIndex((r) => r.classList.contains("on"));
-  for (const r of findRows) r.classList.remove("on");
-  shown[dir === 0 ? 0 : (at + dir + shown.length) % shown.length]?.classList.add("on");
-};
-const filterFind = finder(findInput, findRows, $("#find-count"), 4, (r) => r.dataset.k);
-findInput.addEventListener("input", () => selectHit(0));
-findInput.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-    e.preventDefault();
-    selectHit(e.key === "ArrowDown" ? 1 : -1);
-    $("#find-count").textContent = $("#find-list .hit.on .t")?.textContent ?? "";
-  }
-});
-
-// While a tile is on screen, its box types a few searches by itself, like someone using it. Anything the visitor
-// does in the tile (click, drag, key, Tab in) stops it for good.
-const typeLoop = (input, words, apply, hold) => {
-  let alive = true, onScreen = false, timer = 0;
-  const stop = () => { alive = false; clearTimeout(timer); };
-  const tile = input.closest(".tile");
-  for (const type of ["pointerdown", "keydown", "focusin"]) tile.addEventListener(type, stop);
-  new IntersectionObserver(([e]) => (onScreen = e.isIntersecting), { threshold: 0.5 }).observe(tile);
-  const wait = (ms) => new Promise((r) => (timer = setTimeout(r, ms)));
-  const set = (v) => { if (alive) { input.value = v; apply(); } };
-  (async () => {
-    for (let i = 0; alive; i++) {
-      while (alive && (!onScreen || document.hidden)) await wait(400);
-      const w = words[i % words.length];
-      for (let n = input.value.length; n > 0 && alive; n--) { set(input.value.slice(0, n - 1)); await wait(45); }
-      await wait(250);
-      for (let n = 1; n <= w.length && alive; n++) { set(w.slice(0, n)); await wait(110); }
-      await (hold ? hold(wait, () => alive) : wait(2200));
-    }
-  })();
-};
-if (!reduce) {
-  typeLoop(clipInput, ["invoice", "notes", "pdf"], () => filterClips(false));
-  typeLoop(findInput, ["thesis", "weber", "launch"], () => { filterFind(false); selectHit(0); }, async (wait, alive) => {
-    await wait(700);
-    for (let k = 0; k < 2 && alive(); k++) { selectHit(1); await wait(650); } // ↓ ↓, as if with the arrow keys
-    await wait(900);
-  });
-}
-for (const li of clipRows) {
+/* ---------- Pocket: drag a copy out ---------- */
+for (const li of $$("#clip-list li")) {
   li.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", $(".t", li).textContent));
 }
 
-/* ---------- Habits: tick today's circle ---------- */
-// base = streak before today; today's tick adds one. Milestones match the app: 7, 30, 100.
+/* ---------- Habits: a week of boxes, like the app; a kept day is a filled box ---------- */
+// 1 kept, 0 open, -1 skipped (skips never break anything, §36.2). Today is Thursday; later days can't be ticked yet.
+const DAYS = ["M", "T", "W", "T", "F", "S", "S"], TODAY = 3;
 const HABITS = [
-  { name: "Read 20 minutes", week: [1, 1, 1, 1, 1, 1], today: true, base: 20 },
-  { name: "Gym", week: [1, 1, 1, 0, 1, 1], today: true, base: 2 },
-  { name: "No phone after 11", week: [1, 1, 1, 1, 1, 1], today: false, base: 6 },
+  { name: "Read 20 minutes", c: "var(--orange)", week: [1, 1, 0, 0] },
+  { name: "Drink water", c: "var(--blue-fill)", week: [1, 1, 1, 1] },
+  { name: "Gym", c: "var(--green)", week: [1, -1, 1, 0] },
 ];
-const CHECK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg>';
 const habitsEl = $("#habits");
-habitsEl.innerHTML = HABITS.map((h, i) => `
-  <div class="habit">
-    <span class="name">${h.name}</span>
-    <span class="week">${h.week.map((d) => `<span class="dot${d ? " on" : ""}">${d ? CHECK : ""}</span>`).join("")}<button type="button" class="dot" data-i="${i}" aria-label="${h.name}, done today"></button></span>
-    <span class="streak" aria-live="polite"></span>
-  </div>`).join("");
-const renderHabit = (i, celebrate) => {
-  const h = HABITS[i], btn = $(`button[data-i="${i}"]`), streak = btn.closest(".habit").querySelector(".streak");
-  const n = h.base + (h.today ? 1 : 0), milestone = h.today && [7, 30, 100].includes(n);
-  btn.classList.toggle("on", h.today);
-  btn.setAttribute("aria-pressed", String(h.today));
-  btn.innerHTML = h.today ? CHECK : "";
-  streak.textContent = `${n} days`;
-  streak.classList.toggle("gold", milestone);
-  if (milestone && celebrate && !reduce) burst(streak);
+const renderHabits = () => {
+  habitsEl.innerHTML = `<div class="hweek"><span></span>${DAYS.map((d, i) => `<span class="hday${i === TODAY ? " today" : ""}">${d}</span>`).join("")}</div>`
+    + HABITS.map((h, i) => `<div class="hrow" style="--c:${h.c}"><span class="hname"><i aria-hidden="true">${h.name[0]}</i>${h.name}</span>${DAYS.map((d, j) => {
+      const v = h.week[j];
+      if (j === TODAY) return `<button type="button" class="hbox${v === 1 ? " on" : ""}" data-i="${i}" aria-pressed="${v === 1}" aria-label="${h.name}, today"></button>`;
+      return `<span class="hbox${v === 1 ? " on" : v === -1 ? " skipped" : j > TODAY ? " later" : ""}"></span>`;
+    }).join("")}</div>`).join("");
 };
-const burst = (el) => {
-  for (let k = 0; k < 10; k++) {
-    const s = document.createElement("span");
-    s.className = "spark";
-    el.append(s);
-    const a = (k / 10) * Math.PI * 2, r = 26 + Math.random() * 16;
-    s.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r}px) scale(.3)`, opacity: 0 }],
-      { duration: 700, easing: "cubic-bezier(.22, 1, .36, 1)" }).onfinish = () => s.remove();
-  }
-  el.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }], { duration: 450, easing: POP });
-};
-HABITS.forEach((_, i) => renderHabit(i, false));
+renderHabits();
 habitsEl.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-i]");
   if (!btn) return;
   const h = HABITS[btn.dataset.i];
-  h.today = !h.today;
-  renderHabit(+btn.dataset.i, true);
+  h.week[TODAY] = h.week[TODAY] === 1 ? 0 : 1;
+  renderHabits();
+  const again = $(`button[data-i="${btn.dataset.i}"]`);
+  again.focus();
+  if (h.week[TODAY] === 1 && !reduce) again.animate([{ transform: "scale(.6)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: 420, easing: POP });
 });
-
-/* ---------- Money charts ---------- */
-const DAYS = [32, 18, 45, 12, 60, 28, 22, 38, 15, 52, 26, 30, 19, 41]; // the film's numbers
-const BUDGET = 40, TOP = 64;
-$("#bars").innerHTML = DAYS.map((v) => `<span class="${v > BUDGET ? "over" : ""}" style="height:${(v / TOP) * 100}%"></span>`).join("")
-  + `<div class="budget-line" style="bottom:${(BUDGET / TOP) * 100}%"><em>€${BUDGET} a day</em></div>`;
 
 /* ---------- Showcase: one feature at a time (ARIA tabs, arrow keys move and select) ---------- */
 const tabs = $$('[role="tab"]');
@@ -252,40 +136,43 @@ $(".tabs").addEventListener("keydown", (e) => {
 $(".showcase").dataset.ready = "";
 for (const t of tabs.slice(1)) $("#" + t.getAttribute("aria-controls")).hidden = true;
 
-/* ---------- Ask-First: Touch ID demo ---------- */
-const touch = $("#touch"), touchBtn = $("#touch-btn"), touchLabel = $("#touch-label");
-touchBtn.addEventListener("click", () => {
-  if (touch.classList.contains("busy")) return;
-  if (touch.classList.contains("done")) {
-    touch.classList.remove("done");
-    touchLabel.classList.remove("ok");
-    touchLabel.textContent = "Click to approve with Touch ID";
-    $(".sr-only", touchBtn).textContent = "Approve with Touch ID (demo)";
+/* ---------- Dictation: click, "talk", and the words arrive already tidied ---------- */
+const mic = $("#mic"), micBtn = $("#mic-btn"), micLabel = $("#mic-label"), typed = $("#dictate-text .typed");
+const SAID = "Haan, kal ki meeting ke baad main deck bhej dunga. Let's finalise the plan, theek hai?";
+let micTimer = 0;
+micBtn.addEventListener("click", () => {
+  if (mic.classList.contains("busy")) return;
+  clearTimeout(micTimer);
+  if (mic.classList.contains("done")) {
+    mic.classList.remove("done"); micLabel.classList.remove("ok");
+    typed.textContent = ""; micLabel.textContent = "Click to dictate";
     return;
   }
-  touch.classList.add("busy");
-  touchLabel.textContent = "Checking Touch ID…";
-  setTimeout(() => {
-    touch.classList.replace("busy", "done");
-    touchLabel.classList.add("ok");
-    touchLabel.textContent = "Approved. Sends on the 15th.";
-    $(".sr-only", touchBtn).textContent = "Reset the demo";
-  }, reduce ? 0 : 900);
+  mic.classList.add("busy");
+  micLabel.textContent = "Listening…";
+  const finish = () => { mic.classList.replace("busy", "done"); micLabel.classList.add("ok"); micLabel.textContent = "Typed where your cursor was."; typed.textContent = SAID; };
+  if (reduce) return finish();
+  let n = 0;
+  const step = () => {
+    typed.textContent = SAID.slice(0, (n += 3));
+    if (n < SAID.length) micTimer = setTimeout(step, 40); else finish();
+  };
+  micTimer = setTimeout(step, 700);
 });
 
 /* ---------- Hero: the notch shows one moment of the day after another; the buttons under the Mac pick one ---------- */
 // Mood colours from tokens.json. Example people and places only, nothing personal.
 const MOMENTS = [
   { tab: "Calendar", mood: "var(--blue-fill)", kind: "Next up", when: "in 10 min", q: "Design review with Sam",
-    a: "The call link is on your clipboard. Your notes from last week are open.", acts: ["Join call", "Snooze 5 min"] },
-  { tab: "Mail", mood: "var(--red)", kind: "Needs you", when: "2 min ago", q: "Your landlord replied",
-    a: "Wants to confirm the Friday visit. I drafted a yes; nothing is sent until you say so.", acts: ["Review draft", "Later"] },
-  { tab: "Clipboard", mood: "var(--mint)", kind: "Clipboard", when: "⌃⌥V", q: "“invoice” · 3 matches",
-    a: "INV-2041.pdf, copied yesterday at 16:02. Press Return to paste it.", acts: ["Paste", "Show all"] },
-  { tab: "Money", mood: "var(--orange)", kind: "Spent", when: "Apple Pay", q: "€12.40 at Café Lumen",
-    a: "Food is at 80% of this week's limit, with three days to go.", acts: ["OK", "Change category"] },
-  { tab: "Habits", mood: "var(--green)", kind: "Habit", when: "18:00", q: "Gym · day 6 in a row",
-    a: "You usually go at six. Your evening is free until eight.", acts: ["Done", "Skip today"] },
+    a: "Google Meet, with Sam and Priya. Your notes from last week are in Notes.", acts: ["Join", "Later"] },
+  { tab: "To-do", mood: "var(--red)", kind: "Remind", when: "15:00", q: "Call the landlord",
+    a: "You added this on Monday. It's in Reminders, so your iPhone has it too.", acts: ["Done", "In 1 hour"] },
+  { tab: "Music", mood: "var(--mint)", kind: "Playing", when: "Spotify", q: "Nothing playing",
+    a: "Press play in Music or Spotify and the song shows here, with play and skip.", acts: ["Open Spotify", "Hide"] },
+  { tab: "Habits", mood: "var(--green)", kind: "Habit", when: "Today", q: "Drink water: 4 days this week",
+    a: "Click today's box to keep it. Missed a day? Nothing breaks.", acts: ["Done", "Not today"] },
+  { tab: "Timer", mood: "var(--orange)", kind: "Timer", when: "25 min", q: "Focus until 10:45",
+    a: "The eyes count down with you. Type “timer 20” in the bar to start another.", acts: ["Pause", "Stop"] },
 ];
 const heroNotch = $("#hero-notch"), momentEl = $(".moment", heroNotch), momentBar = $("#hero-moments");
 let momentAt = 0, picked = false;
@@ -324,7 +211,6 @@ fillMoment(MOMENTS[0]);
 if (!motion) startMoments();
 
 /* ---------- Scroll motion (GSAP) ---------- */
-if (!motion) mail.classList.add("sorted"); // static fallback: show the sorted inbox
 if (motion) {
   gsap.registerPlugin(ScrollTrigger);
   const onEnter = (trigger, fn, start = "top 72%") => ScrollTrigger.create({ trigger, start, once: true, onEnter: fn });
@@ -376,9 +262,6 @@ if (motion) {
       clearProps: "all", scrollTrigger: { trigger: h, start: "top 85%", once: true } });
   }
 
-  // The film grows to full size as it comes up.
-  gsap.fromTo(".film-frame", { scale: 0.9 }, { scale: 1, ease: "none", scrollTrigger: { trigger: ".film-frame", start: "top bottom", end: "top 30%", scrub: 0.6 } });
-
   // Bento: the tiles that enter together rise and unblur together, a short stagger apart.
   // Opacity, not autoAlpha, so demos not yet revealed stay reachable by Tab.
   gsap.set(".tile", { opacity: 0, y: 28, filter: "blur(8px)" });
@@ -392,20 +275,11 @@ if (motion) {
   gsap.set(answer, { autoAlpha: 0, y: 6 });
   onEnter("#ask-mock", () => gsap.to(answer, { autoAlpha: 1, y: 0, duration: 0.5, delay: 0.8, ease: "power3.out" }));
 
-  // Mail: the noise steps back, the one that matters comes forward.
-  onEnter(mail, () => setTimeout(() => mail.classList.add("sorted"), 700), "top 65%");
-
   // Showcase demos play once, when their panel first shows (Day when the section scrolls in).
   const dayIn = () => gsap.from("#day-mock .block", { scaleX: 0, duration: 0.7, delay: 0.15, stagger: 0.08, ease: "power3.out" });
   onEnter(".showcase", () => { if (intros.day) { delete intros.day; dayIn(); } });
   intros.day = dayIn;
-  intros.money = () => {
-    gsap.from("#bars span", { scaleY: 0, duration: 0.6, delay: 0.15, stagger: 0.035, ease: "power3.out" });
-    const bal = $("#balance"), money = { v: 0 };
-    gsap.to(money, { v: +bal.dataset.to, duration: 1.1, ease: "power3.out",
-      onUpdate: () => (bal.textContent = money.v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) });
-  };
-  intros.content = () => gsap.from("#content-mock .idea", { y: 16, opacity: 0, duration: 0.5, delay: 0.15, stagger: 0.07, ease: "power3.out", clearProps: "transform,opacity" });
+  intros.widgets = () => gsap.from("#widgets-mock .widget", { y: 16, opacity: 0, duration: 0.5, delay: 0.15, stagger: 0.07, ease: "power3.out", clearProps: "transform,opacity" });
 
   // Privacy: the Mac, the server and the AI come up in order, then the wires draw between them.
   gsap.timeline({ scrollTrigger: { trigger: "#diagram", start: "top 75%", once: true } })
@@ -426,7 +300,7 @@ if (motion) {
     start: "top 85%", once: true,
     onEnter: (steps) => gsap.to(steps, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.8, stagger: 0.15, ease: "power3.out", clearProps: "transform,filter" }),
   });
-  // The installer ticks through its steps, and the meeting drops into the notch.
+  // Sign-in ticks through its promises, and the meeting drops into the notch.
   gsap.from(".art-server .progress li", { opacity: 0, x: -8, duration: 0.4, stagger: 0.25, delay: 0.5, ease: "power2.out",
     scrollTrigger: { trigger: ".art-server", start: "top 80%", once: true } });
   gsap.from(".art-notch .mini-notch", { yPercent: -100, duration: 0.6, delay: 0.6, ease: "power3.out",

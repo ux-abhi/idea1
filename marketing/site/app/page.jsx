@@ -6,11 +6,11 @@ import PageScripts from "@/components/PageScripts";
 
 export const metadata = {
   title: "Blink: your day, one glance up",
-  description: "Blink is a free personal assistant for Mac that lives in your MacBook's notch. Mail, clipboard, search, your day, habits, money and content, on your own server with your own keys. Get early access.",
+  description: "Blink lives in your MacBook's notch: your next meeting, to-dos, notes, habits, music and a timer, one glance up. Saved in your own Apple apps. Get early access.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "Blink: your day, one glance up",
-    description: "A free personal assistant that lives in your MacBook's notch. By Pexilim. Get early access.",
+    description: "Your day in your MacBook's notch. By Pexilim. Get early access.",
     images: ["/assets/blink-film-poster.jpg"],
   },
 };
@@ -54,12 +54,12 @@ export default function Home() {
         <section className="hero light" aria-labelledby="hero-title">
           <div className="wrap hero-head">
             <h1 id="hero-title" className="hero-in">Your day, one <mark className="hl">glance&nbsp;up.</mark></h1>
-            <p className="lede hero-in">Blink lives in your MacBook's notch. It tells you what's next, what matters in your inbox, and <mark className="hl soft">never acts without your OK</mark>.</p>
+            <p className="lede hero-in">Blink lives in your MacBook's notch. Your next meeting, your to-dos, notes and habits are <mark className="hl soft">right where you already look</mark>.</p>
             <div className="cta-row hero-in">
-              <a className="btn" href="#waitlist">Join the waitlist</a>
-              <a className="btn ghost" href="#film" data-play-film>Watch the film</a>
+              <a className="btn" href="#waitlist">Get early access</a>
+              <a className="btn ghost" href="#features">See what it does</a>
             </div>
-            <p className="cta-note hero-in">Free for MacBooks with a notch, on macOS 26. Your data stays on your own server.</p>
+            <p className="cta-note hero-in">For MacBooks with a notch, on macOS 26. Try everything free for 7 days.</p>
           </div>
 
           <div className="wrap">
@@ -74,8 +74,8 @@ export default function Home() {
                       <div className="moment">
                         <div className="notch-label"><i className="m-dot"></i><span className="m-kind">Next up</span><span className="m-when">in 10 min</span></div>
                         <div className="notch-q">Design review with Sam</div>
-                        <div className="notch-a">The call link is on your clipboard. Your notes from last week are open.</div>
-                        <div className="m-acts"><span className="m-act">Join call</span><span className="m-act alt">Snooze 5 min</span></div>
+                        <div className="notch-a">Google Meet, with Sam and Priya. Your notes from last week are in Notes.</div>
+                        <div className="m-acts"><span className="m-act">Join</span><span className="m-act alt">Later</span></div>
                       </div>
                     </div>
                   </div>
@@ -83,28 +83,9 @@ export default function Home() {
                 </div>
               </div>
               <div className="base" aria-hidden="true"></div>
-              <figcaption className="sr-only">A MacBook screen. Blink's eyes sit in the notch, which opens to show what matters right now: the next meeting, an important email, the clipboard, a spend and a habit.</figcaption>
+              <figcaption className="sr-only">A MacBook screen. Blink's eyes sit in the notch, which opens to show what matters right now: the next meeting, a reminder, what's playing, a habit and a timer.</figcaption>
             </figure>
             <div className="moments" id="hero-moments" role="group" aria-label="Show a moment in the notch"></div>
-          </div>
-        </section>
-
-        {/* Film (dark) */}
-        <section id="film" className="band dark" aria-labelledby="film-title">
-          <div className="wrap">
-            <div className="head">
-              <h2 id="film-title">Meet Blink in 60 seconds.</h2>
-              <p className="sub">The notch, the eyes and a day with Blink. With sound.</p>
-            </div>
-            <div className="film-frame">
-              <video id="film-video" preload="none" playsInline poster="/assets/blink-film-poster.jpg" width="1280" height="720" aria-label="Blink launch film, 60 seconds, with music">
-                <source src="/assets/blink-film.mp4" type="video/mp4" />
-              </video>
-              <button className="play" type="button" id="film-play">
-                <span className="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M6 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L7.5 3.64A1 1 0 0 0 6 4.5z" /></svg></span>
-                <span>Play the film</span>
-              </button>
-            </div>
           </div>
         </section>
 
@@ -113,7 +94,7 @@ export default function Home() {
           <div className="wrap">
             <div className="head">
               <h2 id="features-title">A lot of help in a small notch.</h2>
-              <p className="sub">The five things you'll reach for every day. Each tile is a working demo, so go ahead and click.</p>
+              <p className="sub">The things you'll reach for every day. Each tile is a working demo, so go ahead and click.</p>
             </div>
 
             <div className="bento">
@@ -122,103 +103,93 @@ export default function Home() {
               <article className="tile dark t-ask" id="ask" aria-labelledby="ask-title">
                 <div className="tile-text">
                   <h3 id="ask-title">Ask anything.</h3>
-                  <p>Press <kbd>⌃⌥Space</kbd> and type. Blink answers in the notch, with the model you pick.</p>
-                  <div className="models" role="group" aria-label="Choose a model (demo)">
-                    <button className="model" type="button" aria-pressed="true" data-note="Claude, with your own Anthropic key.">Claude</button>
-                    <button className="model" type="button" aria-pressed="false" data-note="A free model on Groq, with your free Groq key.">Llama 3.3 <small>Free</small></button>
-                    <button className="model" type="button" aria-pressed="false" data-note="One of a few top models through your own OpenRouter credit.">Gemini 3.1</button>
+                  <p>Press <kbd>⌃⌥Space</kbd> in any app and type. Blink answers in the notch.</p>
+                  <div className="models" role="group" aria-label="Where answers come from (demo)">
+                    <button className="model" type="button" aria-pressed="true" data-note="Groq, with your own free key. Fast, and it costs nothing.">Groq <small>Free</small></button>
+                    <button className="model" type="button" aria-pressed="false" data-note="Apple's model on this Mac. Nothing you ask leaves it.">This Mac</button>
                   </div>
-                  <p className="model-note" id="model-note" aria-live="polite">Claude, with your own Anthropic key.</p>
+                  <p className="model-note" id="model-note" aria-live="polite">Groq, with your own free key. Fast, and it costs nothing.</p>
                 </div>
                 <div className="tile-demo" id="ask-mock">
                   <div className="chat">
                     <div className="chat-top"><img src="/assets/eyes-idle.png" alt="" width="56" height="28" /></div>
-                    <div className="bubble-q">Plan my day around the thesis review.</div>
-                    <div className="bubble-a">Deep work on chapter 3 from 10 to 12, thesis review at 2, gym at 5:30. Want me to block the time?</div>
-                    <div className="m-acts" aria-hidden="true"><span className="m-act">Block the time</span><span className="m-act alt">Not now</span></div>
+                    <div className="bubble-q">How long do I have before the design review?</div>
+                    <div className="bubble-a">Ten minutes. It's on Google Meet with Sam and Priya, and your to-do “Send the deck” is still open.</div>
+                    <div className="m-acts" aria-hidden="true"><span className="m-act">Join</span><span className="m-act alt">Remind me at 9:55</span></div>
                   </div>
                 </div>
               </article>
 
-              {/* Mail: the bento's one peek */}
-              <article className="tile t-mail" id="mail" aria-labelledby="mail-title">
-                <span className="peeker" aria-hidden="true"><span className="head"><span className="eyes-look"><img loading="lazy" src="/assets/eyes-important.png" alt="" width="320" height="160" /></span></span></span>
+              {/* To-do: the bento's one peek */}
+              <article className="tile t-mail" id="todo" aria-labelledby="todo-title">
+                <span className="peeker" aria-hidden="true"><span className="head"><span className="eyes-look"><img loading="lazy" src="/assets/eyes-done.png" alt="" width="320" height="160" /></span></span></span>
                 <div className="tile-text">
-                  <h3 id="mail-title">Reads your mail.</h3>
-                  <p>Tells you what matters. Click a mail to teach it that sender.</p>
+                  <h3 id="todo-title">One to-do list.</h3>
+                  <p>Give a to-do a time and it reminds you. Saved in Apple Reminders.</p>
                 </div>
                 <div className="tile-demo">
-                  <div className="mail" id="mail-list">
-                    <button className="row" type="button" aria-pressed="false"><span className="grow"><span className="t">Job Alerts</span><span className="m">25 new jobs picked for you</span></span><span className="verdict">Not important</span></button>
-                    <button className="row imp" type="button" aria-pressed="true"><span className="grow"><span className="t">Prof. Weber</span><span className="m">Thesis meeting moved to Friday</span></span><span className="verdict">Important</span></button>
-                    <button className="row" type="button" aria-pressed="false"><span className="grow"><span className="t">StreamBox</span><span className="m">Your plan renews in 3 days</span></span><span className="verdict">Not important</span></button>
+                  <div className="todo" id="todo-list">
+                    <button className="row" type="button" aria-pressed="false"><span className="box" aria-hidden="true"></span><span className="grow"><span className="t">Send the deck to Sam</span><span className="m">Today</span></span></button>
+                    <button className="row timed" type="button" aria-pressed="false"><span className="box" aria-hidden="true"></span><span className="grow"><span className="t">Call the landlord</span><span className="m">15:00, reminds you</span></span></button>
+                    <button className="row" type="button" aria-pressed="false"><span className="box" aria-hidden="true"></span><span className="grow"><span className="t">Buy oat milk</span><span className="m">Tomorrow</span></span></button>
                   </div>
+                  <p className="sr-only" id="todo-count" aria-live="polite"></p>
                 </div>
               </article>
 
-              {/* Clipboard */}
-              <article className="tile t-clip" id="clipboard" aria-labelledby="clip-title">
+              {/* Pocket */}
+              <article className="tile t-clip" id="pocket" aria-labelledby="pocket-title">
                 <div className="tile-text">
-                  <h3 id="clip-title">Everything you copy.</h3>
-                  <p>Press <kbd>⌃⌥V</kbd> to search your last 50 copies. Passwords are never kept.</p>
+                  <h3 id="pocket-title">Pocket.</h3>
+                  <p>Press <kbd>⌃⌥V</kbd> for your last 50 copies and the files you dropped on the notch. Passwords are never kept.</p>
                 </div>
                 <div className="tile-demo" id="clip-mock">
-                  <label className="field"><svg aria-hidden="true"><use href="#i-search" /></svg><span className="sr-only">Search the clipboard demo</span><input id="clip-search" type="search" placeholder="Search" autoComplete="off" spellCheck="false" /></label>
                   <ul className="clip-list" id="clip-list">
-                    <li className="row" draggable="true"><span className="icon"><svg aria-hidden="true"><use href="#i-doc" /></svg></span><span className="grow"><span className="t">Q4 plan: launch on the 20th</span><span className="m">Text from Notes</span></span></li>
-                    <li className="row" draggable="true"><span className="icon"><svg aria-hidden="true"><use href="#i-doc" /></svg></span><span className="grow"><span className="t">Meeting notes, 13 Oct</span><span className="m">Text from Notes</span></span></li>
-                    <li className="row" draggable="true"><span className="icon"><svg aria-hidden="true"><use href="#i-link" /></svg></span><span className="grow"><span className="t">example.com/invoice/2026-10</span><span className="m">Link from Safari</span></span></li>
-                    <li className="row" draggable="true"><span className="icon"><svg aria-hidden="true"><use href="#i-file" /></svg></span><span className="grow"><span className="t">Invoice_October.pdf</span><span className="m">File from Finder</span></span></li>
+                    <li className="row" draggable="true"><span className="icon"><svg aria-hidden="true"><use href="#i-link" /></svg></span><span className="grow"><span className="t">meet.google.com/abc-defg-hij</span><span className="m">Link from Calendar</span></span></li>
+                    <li className="row" draggable="true"><span className="icon"><svg aria-hidden="true"><use href="#i-file" /></svg></span><span className="grow"><span className="t">Deck_v3.pdf</span><span className="m">Dropped on the notch</span></span></li>
                     <li className="row" draggable="true"><span className="icon"><svg aria-hidden="true"><use href="#i-doc" /></svg></span><span className="grow"><span className="t">Invoice #2041, €240.00</span><span className="m">Text from Mail</span></span></li>
                   </ul>
-                  <p className="sr-only" id="clip-count" aria-live="polite"></p>
                 </div>
               </article>
 
-              {/* ⌘K */}
-              <article className="tile t-search" aria-labelledby="search-title">
+              {/* Notes */}
+              <article className="tile t-search" id="notes" aria-labelledby="notes-title">
                 <div className="tile-text">
-                  <h3 id="search-title">Find anything.</h3>
-                  <p>Press <kbd>⌃⌥K</kbd> in any app to search notes, tasks, reminders and posts.</p>
+                  <h3 id="notes-title">Notes that stay safe.</h3>
+                  <p>Write in the notch and it's saved in Apple Notes, in a Blink folder. They're on your iPhone too.</p>
                 </div>
-                <div className="tile-demo palette" id="search-mock">
-                  <label className="field"><svg aria-hidden="true"><use href="#i-search" /></svg><span className="sr-only">Search the Blink demo</span><input id="find-search" type="search" defaultValue="thesis" autoComplete="off" spellCheck="false" /></label>
-                  <div className="hits" id="find-list">
-                    <div className="row hit on" data-k="thesis outline"><span className="icon"><svg aria-hidden="true"><use href="#i-note" /></svg></span><span className="grow t">Thesis outline</span><span className="kind">Note</span></div>
-                    <div className="row hit" data-k="thesis weber draft"><span className="icon"><svg aria-hidden="true"><use href="#i-check" /></svg></span><span className="grow t">Send draft to Prof. Weber</span><span className="kind">Task</span></div>
-                    <div className="row hit" data-k="thesis weber meeting"><span className="icon"><svg aria-hidden="true"><use href="#i-bell" /></svg></span><span className="grow t">Thesis meeting, Fri 10:00</span><span className="kind">Reminder</span></div>
-                    <div className="row hit" data-k="thesis chapter"><span className="icon"><svg aria-hidden="true"><use href="#i-doc" /></svg></span><span className="grow t">Thesis, chapter 3</span><span className="kind">Space</span></div>
-                    <div className="row hit" data-k="launch post blink" hidden><span className="icon"><svg aria-hidden="true"><use href="#i-doc" /></svg></span><span className="grow t">Launch post for Blink</span><span className="kind">Post</span></div>
-                    <div className="row hit" data-k="launch q4 plan" hidden><span className="icon"><svg aria-hidden="true"><use href="#i-note" /></svg></span><span className="grow t">Q4 plan: launch on the 20th</span><span className="kind">Note</span></div>
+                <div className="tile-demo palette">
+                  <div className="notes-app" aria-hidden="true">
+                    <span className="folder-name">Blink</span>
+                    <div className="row hit on"><span className="icon"><svg><use href="#i-note" /></svg></span><span className="grow t">Design review: questions</span><span className="kind">09:12</span></div>
+                    <div className="row hit"><span className="icon"><svg><use href="#i-note" /></svg></span><span className="grow t">Gift ideas for Mum</span><span className="kind">Yesterday</span></div>
+                    <div className="row hit"><span className="icon"><svg><use href="#i-note" /></svg></span><span className="grow t">Trip to Lisbon</span><span className="kind">Monday</span></div>
                   </div>
-                  <p className="sr-only" id="find-count" aria-live="polite"></p>
                 </div>
               </article>
 
-              {/* Ask-First: dark */}
-              <article className="tile dark t-af" id="ask-first" aria-labelledby="af-title">
+              {/* Dictation: dark */}
+              <article className="tile dark t-af" id="dictate" aria-labelledby="dictate-title">
                 <div className="tile-text">
-                  <h3 id="af-title">Never without your OK.</h3>
-                  <p>Sending, posting and paying wait for your Touch ID.</p>
+                  <h3 id="dictate-title">Say it, Blink types it.</h3>
+                  <p>Press <kbd>⌃⌥D</kbd> in any app and talk, in English, Hindi or both.</p>
                 </div>
                 <div className="tile-demo approve">
-                  <div className="draft" aria-hidden="true"><span className="to">To Prof. Weber</span>Friday at 10 works. See you then.</div>
-                  <p className="q">Send this reply?</p>
-                  <div className="touch" id="touch">
-                    <button type="button" id="touch-btn" aria-describedby="touch-label">
-                      <span className="sr-only">Approve with Touch ID (demo)</span>
+                  <div className="draft" id="dictate-text" aria-live="polite"><span className="to">Message to Sam</span><span className="typed"></span><span className="caret" aria-hidden="true"></span></div>
+                  <div className="touch" id="mic">
+                    <button type="button" id="mic-btn" aria-describedby="mic-label">
+                      <span className="sr-only">Dictate (demo)</span>
                       <svg viewBox="-50 -50 100 100" aria-hidden="true">
                         <circle className="ring-bg" r="44" fill="none" strokeWidth="4" />
                         <circle className="ring" r="44" fill="none" strokeWidth="4" pathLength="100" strokeLinecap="round" transform="rotate(-90)" />
-                        <g className="print" fill="none" strokeWidth="3" strokeLinecap="round">
-                          <path d="M-16 12 A20 20 0 0 1 -20 0 A20 20 0 0 1 20 0 L20 6" />
-                          <path d="M-9 18 A13 13 0 0 1 -13 4 A13 13 0 0 1 13 4 L13 13" />
-                          <path d="M0 20 L0 5" />
+                        <g className="print" fill="none" strokeWidth="4" strokeLinecap="round">
+                          <rect x="-9" y="-24" width="18" height="30" rx="9" />
+                          <path d="M-18 0 A18 18 0 0 0 18 0 M0 18 L0 26" />
                         </g>
                         <path className="tick" d="M-18 2 L-5 15 L20 -12" fill="none" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     </button>
-                    <div className="touch-label" id="touch-label" aria-live="polite">Click to approve with Touch ID</div>
+                    <div className="touch-label" id="mic-label" aria-live="polite">Click to dictate</div>
                   </div>
                 </div>
               </article>
@@ -232,34 +203,33 @@ export default function Home() {
           <div className="wrap">
             <div className="head">
               <h2 id="more-title">Then it looks after the rest.</h2>
-              <p className="sub">Your day, your money, your habits and your posts, plus eyes that tell you what's going on. Pick one.</p>
+              <p className="sub">Your day, your habits and what you pick for the notch, plus eyes that tell you what's going on. Pick one.</p>
             </div>
 
             <div className="showcase">
               <div className="tabs" role="tablist" aria-label="More of what Blink does" aria-orientation="vertical">
-                <button className="tab" type="button" role="tab" id="tab-day" aria-controls="day" aria-selected="true">Your day<small>Brief, meeting card, check-in</small></button>
-                <button className="tab" type="button" role="tab" id="tab-money" aria-controls="money" aria-selected="false" tabIndex="-1">Money<small>Balance and where it went</small></button>
-                <button className="tab" type="button" role="tab" id="tab-habits" aria-controls="habits-panel" aria-selected="false" tabIndex="-1">Habits<small>Streaks and gentle nudges</small></button>
-                <button className="tab" type="button" role="tab" id="tab-content" aria-controls="content" aria-selected="false" tabIndex="-1">Content<small>Ideas and drafts in your voice</small></button>
+                <button className="tab" type="button" role="tab" id="tab-day" aria-controls="day" aria-selected="true">Your day<small>Meetings, reminders, a timer</small></button>
+                <button className="tab" type="button" role="tab" id="tab-habits" aria-controls="habits-panel" aria-selected="false" tabIndex="-1">Habits<small>A week at a glance</small></button>
+                <button className="tab" type="button" role="tab" id="tab-widgets" aria-controls="widgets" aria-selected="false" tabIndex="-1">Widgets<small>Pick what the notch shows</small></button>
                 <button className="tab" type="button" role="tab" id="tab-moods" aria-controls="moods" aria-selected="false" tabIndex="-1">Moods<small>What the eyes mean</small></button>
               </div>
 
               <div className="stage">
                 <div className="panel" role="tabpanel" id="day" aria-labelledby="tab-day" tabIndex="0">
                   <div className="panel-text">
-                    <h3>Plans your day. Then tomorrow.</h3>
-                    <p>A morning brief from your calendar, a meeting card ten minutes before, focus timers, and an evening check-in that sets up tomorrow.</p>
+                    <h3>Knows what's next.</h3>
+                    <p>Your Apple and Google calendars in one day. A card ten minutes before each meeting with a Join button, a nudge for every reminder, and a timer when you need to focus. Type <code>meet</code> to book a Google Meet call.</p>
                   </div>
                   <div className="panel-demo" id="day-mock">
                     <div className="peeks" aria-hidden="true">
-                      <div className="mini-notch" style={{ '--c': 'var(--mint)' }}><img loading="lazy" src="/assets/eyes-headsup.png" alt="" width="52" height="26" />Thesis review in 10 min</div>
-                      <div className="mini-notch" style={{ '--c': 'var(--orange)' }}><img src="/assets/eyes-idle.png" alt="" width="52" height="26" />Plan tomorrow?</div>
+                      <div className="mini-notch" style={{ '--c': 'var(--mint)' }}><img loading="lazy" src="/assets/eyes-headsup.png" alt="" width="52" height="26" />Design review in 10 min</div>
+                      <div className="mini-notch" style={{ '--c': 'var(--orange)' }}><img src="/assets/eyes-idle.png" alt="" width="52" height="26" />Call the landlord</div>
                     </div>
-                    <div className="timeline" role="img" aria-label="Timeline: standup 9:30, deep work 10 to 12, lunch 12:30, thesis 2 to 4 pm, gym 5:30 to 6:30.">
+                    <div className="timeline" role="img" aria-label="Timeline: standup 9:30, focus timer 10 to 12, lunch 12:30, design review 2 to 4 pm, gym 5:30 to 6:30.">
                       <div className="block short" style={{ '--c': 'var(--mint)', left: '5%', width: '5%' }}>Standup</div>
-                      <div className="block" style={{ '--c': 'var(--blue-fill)', left: '10%', width: '20%' }}>Deep work</div>
+                      <div className="block" style={{ '--c': 'var(--blue-fill)', left: '10%', width: '20%' }}>Focus timer</div>
                       <div className="block" style={{ '--c': 'var(--orange)', left: '35%', width: '7.5%' }}>Lunch</div>
-                      <div className="block" style={{ '--c': 'var(--yellow)', left: '50%', width: '20%' }}>Thesis</div>
+                      <div className="block" style={{ '--c': 'var(--yellow)', left: '50%', width: '20%' }}>Design review</div>
                       <div className="block" style={{ '--c': 'var(--green)', left: '85%', width: '10%' }}>Gym</div>
                       <div className="now" style={{ left: '3.3%' }}></div>
                     </div>
@@ -267,43 +237,25 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="panel" role="tabpanel" id="money" aria-labelledby="tab-money" tabIndex="0">
-                  <div className="panel-text">
-                    <h3>Tracks your money.</h3>
-                    <p>Type what you spent in plain words and Blink sorts it. Apple Pay taps arrive on their own, and receipts in your mail are added too, never twice.</p>
-                  </div>
-                  <div className="panel-demo money-demo" id="money-mock">
-                    <div className="money-sum">
-                      <span className="label">Balance</span>
-                      <div className="big-num">€<span id="balance" data-to="2480.50">2,480.50</span></div>
-                      <div className="runway"><i></i>Lasts 79 days at this pace</div>
-                    </div>
-                    <div className="money-chart">
-                      <span className="label">Last 14 days</span>
-                      <div className="bars" id="bars" role="img" aria-label="Daily spending for 14 days against a €40 daily budget; four days went over."></div>
-                    </div>
-                  </div>
-                </div>
-
                 <div className="panel" role="tabpanel" id="habits-panel" aria-labelledby="tab-habits" tabIndex="0">
                   <div className="panel-text">
-                    <h3>Keeps your streaks alive.</h3>
-                    <p>A nudge at the right moment, never a nag. Tick today's circle for “No phone after 11” to reach a 7-day milestone.</p>
+                    <h3>Habits, one box a day.</h3>
+                    <p>Click a box to keep the day. Skip a day and nothing breaks, no guilt. Click today's boxes to try it.</p>
                   </div>
                   <div className="panel-demo" id="habits"></div>
                 </div>
 
-                <div className="panel" role="tabpanel" id="content" aria-labelledby="tab-content" tabIndex="0">
+                <div className="panel" role="tabpanel" id="widgets" aria-labelledby="tab-widgets" tabIndex="0">
                   <div className="panel-text">
-                    <h3>Writes your ideas.</h3>
-                    <p>Ideas and drafts for Instagram, LinkedIn and X, in your voice. A weekly plan, and stats on what worked.</p>
+                    <h3>Your notch, your widgets.</h3>
+                    <p>Pick what Today shows and put it in your order: the next meeting, what's playing, the next to-do, a reminder, your Mac's battery and memory.</p>
                   </div>
-                  <div className="panel-demo" id="content-mock">
-                    <div className="mini-notch" style={{ '--c': 'var(--green)' }}><img loading="lazy" src="/assets/eyes-done.png" alt="" width="52" height="26" />5 ideas ready</div>
-                    <div className="ideas">
-                      <div className="idea" style={{ '--c': 'var(--pink)' }}><span className="fmt"><i></i>Reel</span><span className="ttl">3 tools I use every day</span><span className="plat">Instagram</span></div>
-                      <div className="idea" style={{ '--c': 'var(--mint)' }}><span className="fmt"><i></i>Carousel</span><span className="ttl">Building an app in a week</span><span className="plat">LinkedIn</span></div>
-                      <div className="idea" style={{ '--c': 'var(--orange)' }}><span className="fmt"><i></i>Post</span><span className="ttl">Student budget, honestly</span><span className="plat">X</span></div>
+                  <div className="panel-demo" id="widgets-mock">
+                    <div className="widgets" aria-hidden="true">
+                      <div className="widget wide"><span className="w-kind">Next up · in 25 min</span><span className="w-big">Design review</span><span className="w-act">Join</span></div>
+                      <div className="widget"><span className="w-kind">Playing</span><span className="w-big">Nothing playing</span><span className="w-small">Music and Spotify show up here</span></div>
+                      <div className="widget"><span className="w-kind">Remind · in 40 min</span><span className="w-big">Call the landlord</span><span className="w-small">15:00</span></div>
+                      <div className="widget wide mac"><span className="gauge" style={{ '--v': '82%', '--c': 'var(--green)' }}><b>82%</b>Battery</span><span className="gauge" style={{ '--v': '61%', '--c': 'var(--blue-fill)' }}><b>61%</b>Memory</span><span className="gauge" style={{ '--v': '18%', '--c': 'var(--orange)' }}><b>18%</b>CPU</span></div>
                     </div>
                   </div>
                 </div>
@@ -311,7 +263,7 @@ export default function Home() {
                 <div className="panel" role="tabpanel" id="moods" aria-labelledby="tab-moods" tabIndex="0">
                   <div className="panel-text">
                     <h3>One glance tells you.</h3>
-                    <p>Blink's eyes change colour with what's going on. Orange for your evening check-in, yellow when a streak hits a milestone. Try the others.</p>
+                    <p>Blink's eyes change colour with what's going on. Mint when a meeting is close, green when something is done. Try the others, then make the eyes your own in Settings.</p>
                   </div>
                   <div className="panel-demo peek-stage">
                     <div className="peek" id="peek" aria-live="polite">
@@ -320,8 +272,8 @@ export default function Home() {
                     </div>
                     <div className="moods" role="group" aria-label="Blink's moods">
                       <button className="mood" type="button" style={{ '--c': 'var(--rest)' }} data-mood="idle" data-text="All clear" aria-pressed="true"><i></i>At rest</button>
-                      <button className="mood" type="button" style={{ '--c': 'var(--red)' }} data-mood="important" data-text="Prof. Weber: thesis meeting moved" aria-pressed="false"><i></i>Needs you</button>
-                      <button className="mood" type="button" style={{ '--c': 'var(--mint)' }} data-mood="headsup" data-text="Thesis review in 10 min" aria-pressed="false"><i></i>Time</button>
+                      <button className="mood" type="button" style={{ '--c': 'var(--red)' }} data-mood="important" data-text="Call the landlord: it's 15:00" aria-pressed="false"><i></i>Needs you</button>
+                      <button className="mood" type="button" style={{ '--c': 'var(--mint)' }} data-mood="headsup" data-text="Design review in 10 min" aria-pressed="false"><i></i>Time</button>
                       <button className="mood" type="button" style={{ '--c': 'var(--green)' }} data-mood="done" data-text="Reminder set for Friday" aria-pressed="false"><i></i>Done</button>
                     </div>
                   </div>
@@ -335,40 +287,38 @@ export default function Home() {
         <section id="privacy" className="band dark" aria-labelledby="privacy-title">
           <div className="wrap">
             <div className="head">
-              <h2 id="privacy-title">Your server. Your keys.</h2>
-              <p className="sub">Everything lives on a server in your own account. Pexilim never sees it.</p>
+              <h2 id="privacy-title">Your Mac. Your apps.</h2>
+              <p className="sub">Blink keeps your things in Apple's own apps, synced by your iCloud. There's no Blink server holding your day.</p>
             </div>
 
-            {/* Where your data goes, drawn: Mac ↔ your server (with your keys) ↔ your AI and mail. */}
-            <div className="vault" id="diagram" role="img" aria-label="Your Mac talks only to your own server, which holds your keys. Your server calls the AI provider you picked, with your key, and reads your mail. Pexilim is not part of it and stores nothing.">
+            {/* Where your data goes, drawn: Mac ↔ Apple's apps (iCloud) ↔ the services you connect, with your keys. */}
+            <div className="vault" id="diagram" role="img" aria-label="Blink runs on your Mac. Your to-dos, notes and calendar are saved in Apple Reminders, Notes and Calendar and synced by your iCloud. Groq and Google are called straight from your Mac with your own key or sign-in. Pexilim stores none of it.">
               <div className="yours"><span>Yours</span></div>
               <div className="v-node">
                 <div className="mini-mac"><div className="mm-screen"><i></i></div><div className="mm-base"></div></div>
-                <b>Your Mac</b><span>Clipboard and chats stay here</span>
-              </div>
-              <div className="wire"><i></i><i></i></div>
-              <div className="v-node">
-                <div className="rack">
-                  <div className="unit"><i></i></div><div className="unit"><i></i></div><div className="unit"><i></i></div>
-                  <span className="key"><svg><use href="#i-key" /></svg></span>
-                </div>
-                <b>Your server</b><span>Free Supabase, in your account</span>
+                <b>Your Mac</b><span>Blink, Pocket and habits live here</span>
               </div>
               <div className="wire"><i></i><i></i></div>
               <div className="v-node">
                 <div className="providers">
-                  <span>Claude</span><span>Groq</span><span>OpenRouter</span>
-                  <span className="mail"><svg><use href="#i-mail" /></svg>Your mail</span>
+                  <span>Reminders</span><span>Notes</span><span>Calendar</span>
                 </div>
-                <b>Your AI</b><span>Called with your key</span>
+                <b>Your Apple apps</b><span>Synced by your iCloud</span>
+              </div>
+              <div className="wire"><i></i><i></i></div>
+              <div className="v-node">
+                <div className="providers">
+                  <span className="mail"><svg><use href="#i-key" /></svg>Groq</span><span>Google Calendar</span>
+                </div>
+                <b>Only if you connect them</b><span>Called straight from your Mac</span>
               </div>
             </div>
-            <p className="pex"><span className="pex-chip">Pexilim</span>Not in the picture. Only a sign-in helper for setup, storing nothing.</p>
+            <p className="pex"><span className="pex-chip">Pexilim</span>Not in the picture. Your sign-in only holds your trial and licence.</p>
 
             <ul className="facts">
-              <li><svg aria-hidden="true"><use href="#i-mac" /></svg>Clipboard never leaves your Mac</li>
-              <li><svg aria-hidden="true"><use href="#i-lock" /></svg>Keys kept as secrets</li>
-              <li><svg aria-hidden="true"><use href="#i-off" /></svg>No cookies, no ads, no tracking in the app</li>
+              <li><svg aria-hidden="true"><use href="#i-mac" /></svg>Pocket never leaves your Mac</li>
+              <li><svg aria-hidden="true"><use href="#i-lock" /></svg>Keys kept in your Mac's Keychain</li>
+              <li><svg aria-hidden="true"><use href="#i-off" /></svg>No ads, no tracking in the app</li>
             </ul>
           </div>
         </section>
@@ -377,8 +327,8 @@ export default function Home() {
         <section id="setup" className="light" aria-labelledby="setup-title">
           <div className="wrap">
             <div className="head">
-              <h2 id="setup-title">Set up in three minutes.</h2>
-              <p className="sub">No code, no terminal.</p>
+              <h2 id="setup-title">Set up in two minutes.</h2>
+              <p className="sub">Open it, sign in, allow your calendar. That's it.</p>
             </div>
             <div className="flow" id="flow">
               <span className="rail" aria-hidden="true"><i></i></span>
@@ -392,29 +342,28 @@ export default function Home() {
                     </div>
                   </div>
                   <b>Download and open Blink.</b>
-                  <span>When Blink is ready, we email you the link. The first time, macOS asks you to confirm in System Settings.</span>
+                  <span>Early access gets the link by email. Drag Blink to Applications and open it.</span>
                 </li>
                 <li className="step">
                   <div className="step-art art-server" aria-hidden="true">
-                    <span className="sb-btn">Sign in with Supabase</span>
+                    <span className="sb-btn">Sign in with Apple</span>
                     <ul className="progress">
-                      <li className="ok">Creating your server</li>
-                      <li className="ok">Setting up your data</li>
-                      <li className="ok">Installing Blink's brain</li>
-                      <li className="wait">Locking it to you</li>
+                      <li className="ok">Your 7 days start</li>
+                      <li className="ok">No card needed</li>
+                      <li className="ok">Nothing else is stored</li>
                     </ul>
                   </div>
-                  <b>Sign in with Supabase.</b>
-                  <span>Blink creates your free server and installs everything on it. Already have one? Paste its address instead.</span>
+                  <b>Sign in with Apple.</b>
+                  <span>So your trial and licence follow you to a new Mac. Your email can stay hidden.</span>
                 </li>
                 <li className="step">
                   <div className="step-art art-notch" aria-hidden="true">
-                    <div className="mini-notch" style={{ '--c': 'var(--mint)' }}><img loading="lazy" src="/assets/eyes-headsup.png" alt="" width="52" height="26" />Thesis review in 10 min</div>
-                    <div className="perm"><span>Groq key</span><span className="dots">••••••••</span></div>
-                    <div className="perm"><span>Calendar</span><span className="on">Allowed</span></div>
+                    <div className="mini-notch" style={{ '--c': 'var(--mint)' }}><img loading="lazy" src="/assets/eyes-headsup.png" alt="" width="52" height="26" />Design review in 10 min</div>
+                    <div className="perm"><span>Calendar and Reminders</span><span className="on">Allowed</span></div>
+                    <div className="perm"><span>Groq key, optional</span><span className="dots">••••••••</span></div>
                   </div>
-                  <b>Add a free key and your calendar.</b>
-                  <span>Paste a free Groq key and allow Calendar. Your next meeting shows up in the notch.</span>
+                  <b>Allow your calendar.</b>
+                  <span>Your next meeting shows up in the notch. Add a free Groq key for Ask and better dictation.</span>
                 </li>
               </ol>
             </div>
@@ -427,13 +376,13 @@ export default function Home() {
             <div className="head"><h2 id="faq-title">Questions.</h2><p className="sub">Something missing? Write to <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>.</p></div>
             <div className="faq">
               <details><summary>When can I get it?</summary><p>Blink is opening to the first 100 people. <a href="#waitlist">Get early access</a>, and once those spots are taken, join the waitlist and we'll email you when we let more people in.</p></details>
-              <details><summary>Is it free?</summary><p>Yes. Blink is free to download and use. You only pay for services you choose to add, like a Claude key.</p></details>
-              <details><summary>Do I need to code?</summary><p>No. Setup is a few clicks: sign in with Supabase and Blink creates and sets up your server for you. If you already run a Supabase server, you can paste its address instead.</p></details>
-              <details><summary>What does it cost to run?</summary><p><strong>Nothing, if you want.</strong> Free models on Groq handle everyday work, and Supabase's free tier holds your data. Claude is optional, with your own Anthropic key; paid models stop for the day when they reach your daily limit ($5 unless you change it). If you outgrow Supabase's free tier, their paid plan is billed to you by Supabase.</p></details>
+              <details><summary>What does it cost?</summary><p>You can try everything free for 7 days, with no card. After that, Blink is a yearly plan or a one-time lifetime licence. We'll share the prices before the trial ends.</p></details>
               <details><summary>Which Macs does it run on?</summary><p>MacBooks with a notch, running macOS 26 or later.</p></details>
-              <details><summary>Is my data safe?</summary><p>Your data lives on your own server, in your own Supabase account, and AI requests use your own keys. Pexilim runs no database for the app and can't read your data. Your clipboard never leaves your Mac. Blink never sends, posts or spends without your OK, and the important actions need Touch ID. See the <a href="/privacy">privacy policy</a> for the details.</p></details>
-              <details><summary>Does Blink use my Google account?</summary><p>Only if you connect it, and only for <code>/meet</code>: you type <code>/meet</code> in the notch, pick a time and people, approve with Touch ID, and Blink creates that meeting in your Google Calendar with a Google Meet link, so Google emails the invites. Blink asks Google for access to your calendar events and which account is connected, and uses it only to create the meetings you approve. It doesn't read your other events, mail or files, never sells or shares Google data, and never uses it for ads or to train AI. Details are in the <a href="/privacy#google">privacy policy</a>.</p></details>
-              <details><summary>Is there an iPhone app?</summary><p>Later. An iPhone app with the Dynamic Island is planned; Blink is Mac first.</p></details>
+              <details><summary>What if I lose my Mac?</summary><p>Your to-dos are in Apple Reminders, your notes in Apple Notes and your meetings in your calendars, so iCloud and Google keep them. Sign in on a new Mac and they're back in the notch. Habits and Pocket stay on the Mac they were made on.</p></details>
+              <details><summary>Is my data safe?</summary><p>Blink has no server for your things. To-dos, notes and calendar stay in Apple's own apps and your iCloud. Questions you ask and dictation go straight from your Mac to Groq with your own key, or stay on your Mac with Apple's model. Your sign-in holds only your trial and licence. See the <a href="/privacy">privacy policy</a> for the details.</p></details>
+              <details><summary>Do I need an AI key?</summary><p>No. Without one, Blink uses Apple's model on your Mac. A free Groq key makes answers faster and dictation much better at Hindi, Hinglish and accents. Setup shows you how to get one in a minute.</p></details>
+              <details><summary>Does Blink use my Google account?</summary><p>Only if you connect it, in Settings › Calendar. Blink then shows your Google Calendar events in the notch and can book a Google Meet call when you ask, so Google emails the invites. The sign-in stays in your Mac's Keychain. Blink doesn't read your mail or files, never sells or shares Google data, and never uses it for ads or to train AI. Details are in the <a href="/privacy#google">privacy policy</a>.</p></details>
+              <details><summary>Is there an iPhone app?</summary><p>Not yet. Your to-dos and notes already reach your iPhone through Apple Reminders and Notes.</p></details>
             </div>
           </div>
         </section>
@@ -444,7 +393,7 @@ export default function Home() {
             <div className="end-eyes eyes-look" aria-hidden="true"><img src="/assets/eyes-idle.png" alt="" width="320" height="160" /></div>
             <h2 id="waitlist-title">Get early access.</h2>
             {/* waitlist.js swaps these when the 100 spots are gone (or keeps the early copy if the count can't load). */}
-            <p className="sub" id="wl-sub" data-full="All 100 early spots are taken. Join the waitlist and we'll write as soon as we let more people in.">Blink opens to the first 100 people. Try it free on your Mac and tell us what you think.</p>
+            <p className="sub" id="wl-sub" data-full="All 100 early spots are taken. Join the waitlist and we'll write as soon as we let more people in.">Blink opens to the first 100 people. Try it on your Mac and tell us what you think.</p>
             <p className="wl-spots" id="wl-spots" aria-live="polite"></p>
 
             <form className="waitlist" id="waitlist-form" noValidate>
