@@ -106,7 +106,13 @@ button { font: inherit; color: inherit; }
 .site-head nav a { color: #3A3A3F; text-decoration: none; }
 .site-head nav a:hover, .site-head nav a[aria-current] { color: var(--ink); }
 /* The nav hides before it would run under the centred notch. */
-@media (max-width: 900px) { .site-head nav { display: none; } .site-head .btn { margin-left: auto; } }
+.head-coffee { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; min-width: 36px; padding: 0 11px; border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, .14); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap;
+  transition: background .15s, border-color .15s; }
+.head-coffee:hover { background: rgba(0, 0, 0, .05); border-color: rgba(0, 0, 0, .25); }
+.head-coffee:focus-visible { outline: 3px solid rgba(77, 163, 255, .6); outline-offset: 2px; }
+.site-head .inner .head-coffee + .btn { margin-left: -16px; } /* the two buttons sit together */
+@media (max-width: 900px) { .site-head nav { display: none; } .head-coffee { margin-left: auto; } }
 
 /* ---------- Buttons ---------- */
 .btn {
