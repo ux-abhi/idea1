@@ -13,13 +13,13 @@ const MORE = [
 ];
 const EACH = 15;
 
-export const Burst = () => {
+export const Burst: React.FC<{ words?: typeof MORE }> = ({ words = MORE }) => {
   const u = useUnit();
   const frame = useCurrentFrame();
-  const all = MORE.length * EACH;
+  const all = words.length * EACH;
   return (
     <Scene>
-      {MORE.map(({ word, color }, i) => (
+      {words.map(({ word, color }, i) => (
         <Sequence
           key={word}
           from={i * EACH}
@@ -46,7 +46,7 @@ export const Burst = () => {
             width: 1400 * u,
           }}
         >
-          {MORE.map(({ word, color }, i) => (
+          {words.map(({ word, color }, i) => (
             <Words
               key={word}
               text={word}

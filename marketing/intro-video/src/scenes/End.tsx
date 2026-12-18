@@ -3,7 +3,9 @@ import { Eyes, Scene, Sfx, Words } from "../kinetic";
 import { C, fontFamily, useIn, useUnit } from "../theme";
 
 // 57.6–60s: lands on the track's final hit. the wordmark; one last blink.
-export const End = () => {
+export const End: React.FC<{ status?: string }> = ({
+  status = "Coming soon",
+}) => {
   const u = useUnit();
   const frame = useCurrentFrame();
   const p = useIn(0);
@@ -40,7 +42,7 @@ export const End = () => {
           marginTop: 26 * u,
         }}
       >
-        for Mac · <span style={{ color: C.blue }}>Coming soon</span>
+        for Mac · <span style={{ color: C.blue }}>{status}</span>
       </div>
       <Sfx name="sparkle" at={36} volume={0.35} />
       <Sfx name="tick" at={100} volume={0.3} />

@@ -1,5 +1,6 @@
 import { Composition, Folder } from "remotion";
 import { BlinkCut15, BlinkCut30 } from "./BlinkCuts";
+import { BlinkForUsers, FOR_USERS_FRAMES } from "./BlinkForUsers";
 import { BlinkIntro } from "./BlinkIntro";
 
 export const RemotionRoot: React.FC = () => {
@@ -17,6 +18,22 @@ export const RemotionRoot: React.FC = () => {
         id="BlinkIntroVertical"
         component={BlinkIntro}
         durationInFrames={3600}
+        fps={60}
+        width={1080}
+        height={1920}
+      />
+      <Composition
+        id="BlinkForUsers"
+        component={BlinkForUsers}
+        durationInFrames={FOR_USERS_FRAMES}
+        fps={60}
+        width={1920}
+        height={1080}
+      />
+      <Composition
+        id="BlinkForUsersVertical"
+        component={BlinkForUsers}
+        durationInFrames={FOR_USERS_FRAMES}
         fps={60}
         width={1080}
         height={1920}
