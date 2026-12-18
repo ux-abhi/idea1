@@ -20,6 +20,9 @@ public final class BlinkServer: Sendable {
         )
     }
 
+    /// When this account signed up, from the saved session (the Pro trial counts from it).
+    public var accountCreated: Date? { client.auth.currentSession?.user.createdAt }
+
     /// The signed-in email from the saved session, without touching the network.
     public var savedEmail: String? { client.auth.currentSession?.user.email }
 

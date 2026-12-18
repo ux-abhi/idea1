@@ -9,17 +9,19 @@ struct UpgradeToProButton: View {
     var card = false
     @Environment(AppModel.self) private var model
     @State private var open = false
+    private var onTrial: Bool { model.trialDaysLeft > 0 && !model.previewPro }
 
     var body: some View {
-        if model.onCloud && !model.isPro {
+        if model.onCloud && (!model.isPro || onTrial) {
             Group {
                 if card {
                     VStack(alignment: .leading, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Current plan").font(.caption).foregroundStyle(.secondary)
-                            Text("Blink Free").font(.headline)
+                            Text(onTrial ? "Pro trial" : "Blink Free").font(.headline)
                         }
-                        Text("Mail, Spaces and the AI agent come with Pro.")
+                        Text(onTrial ? "\(model.trialDaysLeft) \(model.trialDaysLeft == 1 ? "day" : "days") left. Then Mail, Spaces and the AI agent need Pro."
+                                     : "Mail, Spaces and the AI agent come with Pro.")
                             .font(.caption).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         button.frame(maxWidth: .infinity)
@@ -65,7 +67,9 @@ private struct ProEarlyAccessSheet: View {
                 Label("You're on the early access list. Check \(model.email ?? "your email") to confirm.", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
             } else {
-                Text("Pro is opening to a few people first. Ask for an invite and we'll email you when your spot is ready.")
+                Text(model.trialDaysLeft > 0
+                     ? "You're trying Pro free for \(model.trialDaysLeft) more \(model.trialDaysLeft == 1 ? "day" : "days"), no card needed. Paid Pro opens soon: ask for early access and we'll email you when you can keep it."
+                     : "Pro is opening to a few people first. Ask for an invite and we'll email you when your spot is ready.")
                     .foregroundStyle(.secondary)
             }
             if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }

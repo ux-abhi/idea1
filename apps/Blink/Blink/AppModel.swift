@@ -383,8 +383,15 @@ final class AppModel {
         return server.config.url.host() == URL(string: cloud.url)?.host()
     }
 
-    // shortcut: own server counts as Pro and Blink Cloud as Free until the Paddle subscription lands; read the plan from the server then.
-    var isPro: Bool { !onCloud || previewPro }
+    // shortcut: own server counts as Pro; Blink Cloud is Pro for the trial, then Free, decided on this Mac from the
+    // account's sign-up date. Read the plan from the server once the Paddle subscription lands.
+    var isPro: Bool { !onCloud || previewPro || trialDaysLeft > 0 }
+
+    /// Days left of the 7-day Pro trial on Blink Cloud (ProTrial); 0 on an own server or once it's over.
+    var trialDaysLeft: Int {
+        guard onCloud, let created = server?.accountCreated else { return 0 }
+        return ProTrial.daysLeft(accountCreated: created)
+    }
 
     /// Development builds can try Pro on Blink Cloud (Settings › Account) before payment exists; release builds never.
     var previewPro: Bool = {

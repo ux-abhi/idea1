@@ -1801,3 +1801,13 @@ extension Tokens {
         #expect(!FeedbackAsk.isDue(daysUsed: 40, timesShown: 2, lastShown: nil, now: now))
     }
 }
+
+@Suite struct ProTrialTests {
+    @Test func sevenDaysFromSignUpThenOver() {
+        let start = Date(timeIntervalSince1970: 2_000_000_000)
+        #expect(ProTrial.daysLeft(accountCreated: start, now: start) == 7)
+        #expect(ProTrial.daysLeft(accountCreated: start, now: start.addingTimeInterval(6.5 * 86_400)) == 1)
+        #expect(ProTrial.daysLeft(accountCreated: start, now: start.addingTimeInterval(7 * 86_400)) == 0)
+        #expect(ProTrial.daysLeft(accountCreated: start, now: start.addingTimeInterval(30 * 86_400)) == 0)
+    }
+}

@@ -116,8 +116,10 @@ private struct ProSection: View {
     var body: some View {
         @Bindable var model = model
         Section {
-            LabeledContent("Your plan", value: model.isPro ? "Blink Pro" : "Blink Free")
-            if !model.isPro {
+            LabeledContent("Your plan", value: model.trialDaysLeft > 0 && !model.previewPro
+                           ? "Pro trial, \(model.trialDaysLeft) \(model.trialDaysLeft == 1 ? "day" : "days") left"
+                           : model.isPro ? "Blink Pro" : "Blink Free")
+            if model.onCloud && (!model.isPro || model.trialDaysLeft > 0) {
                 Label("Mail and Bulk Mail", systemImage: "envelope")
                 Label("Spaces: boards, tables and your CRM", systemImage: "square.grid.2x2")
                 Label("The AI agent and the Claude connector", systemImage: "sparkles")
