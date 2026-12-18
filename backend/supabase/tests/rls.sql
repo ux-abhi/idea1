@@ -919,7 +919,7 @@ end $$;
 -- Feedback: anyone signed in adds their own, reads nobody's, at most 20 a day.
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-insert into public.feedback (rating, message) values (3, 'Love it');
+insert into public.feedback (rating, message) values (5, 'Love it');
 do $$ begin
   begin
     perform 1 from public.feedback;
@@ -930,6 +930,11 @@ do $$ begin
     insert into public.feedback (owner_id, rating) values ('00000000-0000-0000-0000-00000000000c', 1);
     raise exception 'feedback can''t be filed as someone else';
   exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.feedback (rating) values (6);
+    raise exception 'six stars should fail';
+  exception when check_violation then null;
   end;
   for i in 1..19 loop insert into public.feedback (message) values ('note'); end loop;
   begin
