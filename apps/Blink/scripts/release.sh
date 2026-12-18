@@ -3,17 +3,22 @@
 # Builds the Mac download: a Release archive signed with Developer ID (Xcode signs it with the team's certificate),
 # notarized by Apple, in a DMG that is notarized too. macOS opens it without any warning.
 # Usage: apps/Blink/scripts/release.sh            → apps/Blink/build/release/Blink-<version>.dmg
+#        apps/Blink/scripts/release.sh users      → apps/Blink/build/release-users/Blink-for-Users-<version>.dmg
 # Needs Config/Local.xcconfig (DEVELOPMENT_TEAM, bundle ID prefix, BLINK_CLOUD_URL) and, once per Mac, the notary login:
 #   xcrun notarytool store-credentials blink-notary --apple-id <your Apple ID> --team-id <team ID>
 set -eu
 cd "$(dirname "$0")/.."
 PROFILE=${NOTARY_PROFILE:-blink-notary}
+if [ "${1:-}" = users ]; then
+  SCHEME="Blink for Users"; NAME="Blink for Users"; FILE=Blink-for-Users; OUT=build/release-users
+else
+  SCHEME=Blink; NAME=Blink; FILE=Blink; OUT=build/release
+fi
 TEAM=$(sed -n 's/^DEVELOPMENT_TEAM *= *//p' Config/Local.xcconfig | tail -1)
 [ -n "$TEAM" ] || { echo "error: no DEVELOPMENT_TEAM in Config/Local.xcconfig"; exit 1; }
-OUT=build/release
 rm -rf "$OUT" && mkdir -p "$OUT"
 
-xcodebuild -project Blink.xcodeproj -scheme Blink -configuration Release -destination 'generic/platform=macOS' \
+xcodebuild -project Blink.xcodeproj -scheme "$SCHEME" -destination 'generic/platform=macOS' \
   -archivePath "$OUT/Blink.xcarchive" -allowProvisioningUpdates archive -quiet
 cat > "$OUT/export.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -27,7 +32,7 @@ PLIST
 xcodebuild -exportArchive -archivePath "$OUT/Blink.xcarchive" -exportPath "$OUT/export" \
   -exportOptionsPlist "$OUT/export.plist" -allowProvisioningUpdates -quiet
 
-APP="$OUT/export/Blink.app"
+APP="$OUT/export/$NAME.app"
 codesign --verify --deep --strict "$APP"
 codesign -dv --verbose=2 "$APP" 2>&1 | grep -q "Authority=Developer ID Application" || { echo "error: not signed with Developer ID"; exit 1; }
 # The download must be as protected as the Xcode build: sandboxed, with calendar access, and no debugging entitlement.
@@ -49,12 +54,12 @@ rm "$OUT/Blink.zip"
 # The DMG: Blink and a link to Applications to drag it onto.
 STAGE="$OUT/dmg"
 mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/Blink.app"
+ditto "$APP" "$STAGE/$NAME.app"
 ln -s /Applications "$STAGE/Applications"
-DMG="$OUT/Blink-$VERSION.dmg"
+DMG="$OUT/$FILE-$VERSION.dmg"
 # The disk shows Blink's eyes when mounted: the app's icon as the volume icon (a writable image first, then compressed).
 RW="$OUT/rw.dmg"
-hdiutil create -volname "Blink $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" -quiet
+hdiutil create -volname "$NAME $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" -quiet
 MOUNT=$(hdiutil attach "$RW" -nobrowse -noautoopen | awk -F'\t' '/\/Volumes\//{print $NF}')
 cp "$APP/Contents/Resources/AppIcon.icns" "$MOUNT/.VolumeIcon.icns"
 xcrun SetFile -a C "$MOUNT"
@@ -68,6 +73,6 @@ xcrun stapler validate "$DMG"
 spctl -a -t exec -vv "$APP"
 shasum -a 256 "$DMG" | tee "$DMG.sha256"
 # The site links to a fixed name; keep a copy under it.
-cp "$DMG" "$OUT/Blink.dmg"
+cp "$DMG" "$OUT/$FILE.dmg"
 rm -rf "$OUT/Blink.xcarchive" "$OUT/export" "$OUT/export.plist" "$STAGE"
 echo "Built $DMG"

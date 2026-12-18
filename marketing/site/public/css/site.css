@@ -886,3 +886,17 @@ table.who th { color: var(--ink); font-weight: 600; width: 34%; }
   .docs-shell > .doc { padding-top: 32px; }
 }
 @media (max-width: 480px) { .docs-pager { grid-template-columns: 1fr; } .docs-pager .next { text-align: left; } }
+
+/* The coffee thank-you after a download starts. */
+.coffee { width: min(440px, calc(100% - 40px)); padding: 32px 28px 24px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 28px;
+  background: #141417; color: #fff; text-align: center; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8); }
+.coffee::backdrop { background: rgba(0, 0, 0, .6); backdrop-filter: blur(6px); }
+.coffee img { display: block; width: 120px; height: auto; margin: 0 auto; }
+.coffee .coffee-title { margin: 14px 0 8px; font-size: 26px; font-weight: 700; letter-spacing: -.5px; color: #fff; }
+.coffee p { margin: 0; color: rgba(235, 235, 245, .7); line-height: 1.5; }
+.coffee-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; }
+.coffee-actions .btn { min-width: 220px; }
+.coffee-fine { margin-top: 12px !important; font-size: 13px; color: rgba(235, 235, 245, .5) !important; }
+.coffee[open] { animation: coffee-in .35s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes coffee-in { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .coffee[open] { animation: none; } }

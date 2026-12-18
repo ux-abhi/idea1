@@ -437,6 +437,18 @@ export default function Home() {
               <p className="wl-status" id="wl-status" role="status" aria-live="polite"></p>
               <noscript><p className="wl-status">This form needs JavaScript. To join, email <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>.</p></noscript>
             </form>
+
+            {/* After an early-access download starts (waitlist.js): a thank-you, never a gate. */}
+            <dialog className="coffee" id="coffee-dialog" aria-labelledby="coffee-title">
+              <img src="/assets/eyes-done.png" alt="" width="160" height="80" />
+              <p className="coffee-title" id="coffee-title" role="heading" aria-level="2">Blink is on its way.</p>
+              <p>It's free, built by one designer who loves to build. If you'd like to support the creator, a coffee keeps Blink going.</p>
+              <div className="coffee-actions">
+                <a className="btn" href="https://buymeacoffee.com/uxabhi" target="_blank" rel="noopener">Buy me a coffee</a>
+                <button className="btn ghost" type="button" id="coffee-close">Maybe later</button>
+              </div>
+              <p className="coffee-fine">Blink stays free either way.</p>
+            </dialog>
           </div>
         </section>
       </main>

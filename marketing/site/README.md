@@ -38,11 +38,11 @@ npx opennextjs-cloudflare build && npx wrangler deploy
 | `public/css/site.css` | All styles. Bands set `--bg/--fg/--muted/--link` via `.light`, `.mist`, `.dark`; mood colours from `design/tokens.json` are fills only (no purple or indigo) |
 | `public/js/main.js` | Eyes, hero lid and notch scroll, demos, showcase tabs, GSAP reveals |
 | `public/assets/` | Eyes exported from the app, favicon, the web film and its poster, fonts |
-| `public/downloads/` | Put `Blink.dmg` here (not in git) |
+| Download | Blink for Users' DMG lives in Cloudflare R2 (`BLINK_DOWNLOAD_URL` in `public/js/config.js`), not here |
 
 ## Before going live
 
-- Add `public/downloads/Blink.dmg`, then replace the line in `app/install/page.jsx` with id `dmg-sha` with the real `shasum -a 256` output.
+- New release: `apps/Blink/scripts/release.sh users`, upload the DMG to R2, then put its `shasum -a 256` in `app/install/page.jsx` (id `dmg-sha`).
 - GSAP 3.13.0, ScrollTrigger and Inter are self-hosted. The waitlist form posts to this site's own `/api/waitlist`; only the confirm and leave pages call Supabase directly (`connect-src` in the CSP).
 - The film's music is the licensed Pixabay track; fine on our own site.
 
