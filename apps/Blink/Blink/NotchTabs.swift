@@ -554,6 +554,7 @@ private struct HabitHistoryView: View {
     @State private var span = Span.month
     @State private var habitID: String?
     @State private var anchor = Date.now
+    @State private var picked = Date.now
     private let cal = Calendar.current
 
     var body: some View {
@@ -576,7 +577,12 @@ private struct HabitHistoryView: View {
                 Spacer()
                 Text(summary).font(.callout).foregroundStyle(.secondary)
             }
-            if span == .month { month } else { year }
+            if span == .month {
+                month
+                dayDetail
+            } else {
+                year
+            }
         }
         .padding(16)
         .frame(width: span == .month ? 340 : 650)
@@ -615,16 +621,59 @@ private struct HabitHistoryView: View {
             ForEach(0..<blanks, id: \.self) { _ in Color.clear.frame(height: 40) }
             ForEach(days, id: \.self) { day in
                 let today = cal.isDate(day, inSameDayAs: app.habitToday)
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(fill(day))
-                    .overlay(Text(day.formatted(.dateTime.day())).font(.callout.weight(today ? .bold : .regular)).monospacedDigit())
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.primary.opacity(today ? 0.8 : 0), lineWidth: 1.5))
-                    .frame(height: 40)
-                    .accessibilityElement()
-                    .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-                    .accessibilityValue(share(day).map { "\(Int(($0 * 100).rounded())) percent kept" } ?? "Nothing due")
+                let chosen = cal.isDate(day, inSameDayAs: picked)
+                let future = cal.startOfDay(for: day) > cal.startOfDay(for: app.habitToday)
+                Button { picked = day } label: {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(fill(day))
+                        .overlay(Text(day.formatted(.dateTime.day())).font(.callout.weight(today ? .bold : .regular)).monospacedDigit())
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(.primary.opacity(chosen ? 0.9 : today ? 0.35 : 0), lineWidth: chosen ? 2 : 1.5))
+                        .frame(height: 40)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(future)
+                .opacity(future ? 0.5 : 1)
+                .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                .accessibilityValue(share(day).map { "\(Int(($0 * 100).rounded())) percent kept" } ?? "Nothing due")
+                .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
+    }
+
+    /// The picked day's habits, each with a tick to mark it kept or not.
+    private var dayDetail: some View {
+        let weekday = cal.component(.weekday, from: picked)
+        let due = chosen.filter { $0.weekdays.contains(weekday) && $0.canAnswer(picked, calendar: cal) }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(cal.isDate(picked, inSameDayAs: app.habitToday) ? "Today" : picked.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                .font(.subheadline.weight(.semibold))
+            if due.isEmpty {
+                Text("No habits that day.").font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(due) { habit in
+                let answer = app.habitAnswers[habit.id]?[HabitDay.key(picked, calendar: cal)]
+                let done = answer == .done
+                Button {
+                    Task { await app.answer(habit, done ? nil : .done, on: picked) }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(done ? HabitWeek.tint(for: habit.id) : .secondary)
+                        Text(habit.name).lineLimit(1)
+                        Spacer()
+                        if answer == .skipped || answer == .notToday {
+                            Text(answer == .skipped ? "Skipped" : "Not today").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(done ? .isSelected : [])
+            }
+        }
+        .padding(.top, 4)
     }
 
     // MARK: Year
