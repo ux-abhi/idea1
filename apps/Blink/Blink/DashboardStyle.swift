@@ -37,6 +37,52 @@ struct HorizonGlow: View {
     }
 }
 
+/// The notch's pixel light at the size of a window: small blue squares rising from the bottom, dim, each twinkling on its
+/// own beat while a slow wave of light drifts across, over a faint glow. 20 fps; still under Reduce Motion.
+struct PixelGlow: View {
+    var tint: Color = .blue
+    /// How bright the brightest pixel gets (0–1): kept low so text on top stays easy to read.
+    var strength: Double = 0.32
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let pitch: CGFloat = 10, dot: CGFloat = 6
+
+    var body: some View {
+        ZStack {
+            Color.black
+            EllipticalGradient(colors: [tint.opacity(0.22), tint.opacity(0.06), .clear], center: .bottom,
+                               startRadiusFraction: 0, endRadiusFraction: 0.8)
+            TimelineView(.animation(minimumInterval: 1 / 20, paused: reduceMotion)) { context in
+                let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+                Canvas { gc, size in
+                    let cols = Int(size.width / Self.pitch) + 1, rows = Int(size.height / Self.pitch) + 1
+                    let inset = (Self.pitch - Self.dot) / 2
+                    for row in 0..<rows {
+                        let y = CGFloat(row) * Self.pitch
+                        let dy = (size.height - y) / (size.height * 0.75)
+                        guard dy < 1 else { continue } // only the lower three quarters light up
+                        for col in 0..<cols {
+                            let x = CGFloat(col) * Self.pitch
+                            let dx = (x - size.width / 2) / (size.width * 0.6)
+                            let falloff = max(0, 1 - (dx * dx + dy * dy).squareRoot())
+                            guard falloff > 0.02 else { continue }
+                            let seed = Double((col &* 73 &+ row &* 151 &+ col &* row &* 17) % 101) / 100
+                            let twinkle = 0.5 + 0.5 * sin(t * (0.6 + seed) + seed * 2 * .pi)
+                            // A broad band of light that drifts left to right every ~12 s.
+                            let wave = 0.6 + 0.4 * sin(Double(x) / 140 - t * 0.5)
+                            let alpha = falloff * falloff * (0.3 + 0.7 * twinkle) * wave * strength
+                            guard alpha > 0.01 else { continue }
+                            let rect = CGRect(x: x + inset, y: y + inset, width: Self.dot, height: Self.dot)
+                            gc.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(tint.opacity(alpha)))
+                        }
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// A scrolling page: title and summary on top, cards below, on the canvas.
 struct DashPage<Content: View>: View {
     let title: String

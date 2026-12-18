@@ -786,7 +786,7 @@ struct UserOnboarding: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            PixelGlow().ignoresSafeArea()
             VStack(spacing: 22) {
                 Group {
                     switch step {

@@ -104,6 +104,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Looking at the open notch without a click: `open … --args -BlinkOpenNotch -notch.tab tasks`.
                 if ProcessInfo.processInfo.arguments.contains("-BlinkOpenNotch") { showNotch() }
                 if ProcessInfo.processInfo.arguments.contains("-BlinkOpenSettings") { showSettings() }
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-BlinkTour") { showTour() } // to look at it without onboarding
+                #endif
                 #endif
             }
         }
@@ -223,6 +226,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func finishOnboarding() {
         UserDefaults.standard.set(true, forKey: "user.onboarding.done")
         onboardingWindow?.close()
+        showTour()
+    }
+
+    func showTour() {
         guard let app else { return }
         let tour = MeetBlinkTour(onFinish: { [weak self] in self?.tourWindow?.close() }).environment(app)
         let window = NSWindow(contentViewController: NSHostingController(rootView: tour))

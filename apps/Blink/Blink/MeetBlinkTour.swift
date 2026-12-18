@@ -24,7 +24,7 @@ struct MeetBlinkTour: View {
 
     var body: some View {
         ZStack {
-            HorizonGlow().ignoresSafeArea()
+            if AppModel.isNotchEdition { PixelGlow().ignoresSafeArea() } else { HorizonGlow().ignoresSafeArea() }
             VStack(spacing: 0) {
                 HStack {
                     Spacer()
@@ -278,8 +278,12 @@ private struct MacScreen<Notch: View, Desktop: View>: View {
     var body: some View {
         ZStack(alignment: .top) {
             // The wallpaper: the night-blue Blink uses everywhere, a little lighter in the middle.
-            LinearGradient(colors: [Color(white: 0.05), Color.blue.opacity(0.55), Color.cyan.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .overlay(RadialGradient(colors: [.white.opacity(0.10), .clear], center: .center, startRadius: 10, endRadius: 320))
+            if AppModel.isNotchEdition {
+                PixelGlow(strength: 0.45) // the same pixel light as the window around it
+            } else {
+                LinearGradient(colors: [Color(white: 0.05), Color.blue.opacity(0.55), Color.cyan.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .overlay(RadialGradient(colors: [.white.opacity(0.10), .clear], center: .center, startRadius: 10, endRadius: 320))
+            }
             VStack(spacing: 0) {
                 menuBar
                 desktop.frame(maxWidth: .infinity, maxHeight: .infinity)
