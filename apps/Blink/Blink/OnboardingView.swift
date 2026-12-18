@@ -565,7 +565,7 @@ private struct CloudSignIn: View {
 /// The value moment: connect Apple and Google calendars on one screen and see your real next meeting, the way Blink
 /// will bring it up in the notch.
 private struct CalendarStep: View {
-    static var googleAvailable: Bool { GoogleSignIn.client != nil && !AppModel.isNotchEdition } // Google goes through the server
+    static var googleAvailable: Bool { GoogleSignIn.client != nil } // the notch edition signs in on the Mac (GoogleCalendar)
     @Environment(AppModel.self) private var model
     let next: () -> Void
     @State private var asking = false

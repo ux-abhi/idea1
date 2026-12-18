@@ -416,7 +416,20 @@ final class AppModel {
             (habits, habitAnswers) = (saved.habits, saved.answers)
             restoringHabits = false
             screen = .home
+            #if os(macOS)
+            googleAccount = GoogleCalendar.email
+            #endif
             if calendarAccess == .granted { await startCalendar() }
+            #if os(macOS)
+            // Google sends no change notice to the Mac: read it again every 10 minutes while connected.
+            // shortcut: polling, at most 144 small reads a day; switch to Google's push channel if that ever matters.
+            Task { [weak self] in
+                while let self {
+                    if self.googleAccount != nil { await self.reloadAgenda() }
+                    try? await Task.sleep(for: .seconds(600))
+                }
+            }
+            #endif
             watchTimer()
             return
         }
@@ -1786,6 +1799,18 @@ final class AppModel {
     /// The open /meet card; nil when none.
     var meetDraft: MeetDraft?
     private(set) var googleAccount: String?
+    /// The notch edition with Google signed in on this Mac: its events load even without Apple's calendars.
+    private var usesGoogleOnMac: Bool {
+        #if os(macOS)
+        googleCalendar != nil && googleAccount != nil
+        #else
+        false
+        #endif
+    }
+    #if os(macOS)
+    /// The notch edition's Google, signed in on this Mac; nil in the owner's Blink (Google goes through the server there).
+    let googleCalendar = AppModel.isNotchEdition ? GoogleCalendar(client: GoogleSignIn.client) : nil
+    #endif
     /// Approved but not created yet (lost connection, Google hiccup): Create again retries this one, it doesn't ask twice.
     private var approvedMeet: (draft: MeetDraft, action: BlinkAction)?
     /// Touch ID or the server is working on a meeting; the notch stays open meanwhile.
@@ -1798,6 +1823,14 @@ final class AppModel {
 
     /// Revokes Blink's Google access and forgets it here. Returns a problem to show, or nil.
     func disconnectGoogle() async -> String? {
+        #if os(macOS)
+        if let googleCalendar {
+            await googleCalendar.disconnect()
+            googleAccount = nil
+            await reloadAgenda()
+            return nil
+        }
+        #endif
         guard let server else { return "Connect to your server first." }
         do {
             try await server.disconnectGoogle()
@@ -1809,6 +1842,23 @@ final class AppModel {
     #if os(macOS)
     /// One click: Google's page in the browser, the answer on 127.0.0.1, the token on the owner's server. Nil when done.
     func connectGoogleOneClick() async -> String? {
+        if Self.isNotchEdition {
+            guard let googleCalendar else { return "Google isn't available in this build." }
+            do {
+                defer { NSApp.activate() }
+                googleAccount = try await googleCalendar.connect()
+                await reloadAgenda()
+                return nil
+            } catch is CancellationError {
+                return nil
+            } catch let problem as GoogleSignIn.Problem {
+                return problem.message
+            } catch let problem as GoogleCalendar.Problem {
+                return problem.message
+            } catch {
+                return "Couldn't connect Google. Check your connection and try again."
+            }
+        }
         guard let server, let client = GoogleSignIn.client else { return "Connect to your server first." }
         do {
             // Blink's client goes to the server like any key, so the server can refresh the token with it later.
@@ -1856,8 +1906,41 @@ final class AppModel {
         }
     }
 
+    /// Copies the Meet link, says it's set, and shows the meeting in the agenda.
+    private func meetMade(_ link: URL?, at start: Date) {
+        if let link {
+            #if os(macOS)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(link.absoluteString, forType: .string)
+            #else
+            UIPasteboard.general.string = link.absoluteString
+            #endif
+        }
+        let when = start.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+        announce("Meet set for \(when)\(link == nil ? "" : " · link copied")")
+        Task { await reloadAgenda() }
+    }
+
     /// Proposes the meeting, asks for Touch ID, then the server creates it. Returns a problem to show, or nil when done.
     func createMeet(_ draft: MeetDraft) async -> String? {
+        #if os(macOS)
+        if let googleCalendar {
+            // The notch edition books it straight with Google; pressing Create & Invite on the card is the approval.
+            guard googleAccount != nil else { return "Connect Google in Settings › Calendar to make Meet calls." }
+            creatingMeet = true
+            defer { creatingMeet = false }
+            do {
+                let link = try await googleCalendar.createMeet(title: draft.title, start: draft.start, minutes: draft.minutes, guests: draft.guests)
+                meetDraft = nil
+                meetMade(link, at: draft.start)
+                return nil
+            } catch let problem as GoogleCalendar.Problem {
+                return problem.message
+            } catch {
+                return "Couldn't make the Meet call. Check your connection and try again."
+            }
+        }
+        #endif
         guard let server else { return "Connect to your server first." }
         creatingMeet = true
         defer { creatingMeet = false }
@@ -1880,17 +1963,7 @@ final class AppModel {
             let result = try await server.createMeet(action)
             approvedMeet = nil
             meetDraft = nil
-            if let link = result.meetURL {
-                #if os(macOS)
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(link.absoluteString, forType: .string)
-                #else
-                UIPasteboard.general.string = link.absoluteString
-                #endif
-            }
-            let when = draft.start.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-            announce("Meet set for \(when)\(result.meetURL == nil ? "" : " · link copied")")
-            Task { await reloadAgenda() }
+            meetMade(result.meetURL, at: draft.start)
             return nil
         } catch {
             // Not approved (cancelled or failed before Touch ID): drop the proposal so no card is left waiting.
@@ -3988,7 +4061,7 @@ final class AppModel {
     /// Re-reads the calendar and uploads the snapshot when signed in.
     /// shortcut: reloads on launch, sign-in, check-in, calendar changes, wake and unlock; no midnight reload for a Mac left awake overnight; add one if reminders show stale.
     func reloadAgenda() async {
-        guard calendarAccess == .granted else { return }
+        guard calendarAccess == .granted || usesGoogleOnMac else { return }
         // One at a time: overlapping uploads could land out of order and bring back a deleted event.
         // Changes that arrive meanwhile get exactly one more pass.
         guard !reloading else { reloadAgain = true; return }
@@ -3997,12 +4070,20 @@ final class AppModel {
         repeat {
             reloadAgain = false
             let window = CalendarReader.window(from: .now)
-            let read = await calendarReader.agenda(in: window)
+            var read = calendarAccess == .granted ? await calendarReader.agenda(in: window) : .empty
+            #if os(macOS)
+            if let googleCalendar, googleAccount != nil {
+                if let google = try? await googleCalendar.events(in: window) {
+                    read = Agenda(events: GoogleCalendar.merge(read.events, google), reminders: read.reminders)
+                }
+                googleAccount = GoogleCalendar.email // nil once the user took Blink's access back in their Google account
+            }
+            #endif
             calendarEvents = read.events
             agenda = read
             showMeetings()
-            allReminders = await calendarReader.openReminders() // the Tasks page shows every open reminder
-            guard let server, email != nil else { continue }
+            allReminders = calendarAccess == .granted ? await calendarReader.openReminders() : [] // To-do shows every open reminder
+            guard let server, email != nil, calendarAccess == .granted else { continue }
             // The device is the source of truth; a failed upload is simply retried by the next reload.
             try? await server.uploadCalendar(calendarEvents, window: window)
         } while reloadAgain

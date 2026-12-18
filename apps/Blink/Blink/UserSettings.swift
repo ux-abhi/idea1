@@ -7,12 +7,13 @@ import SwiftUI
 /// Blink for Users' one settings window, opened from the gear in the notch (ADR-0007 §3).
 struct UserSettings: View {
     enum Page: String, CaseIterable, Identifiable {
-        case account, general, notch, eyes, ai, shortcuts, permissions, about
+        case account, general, calendar, notch, eyes, ai, shortcuts, permissions, about
         var id: Self { self }
         var title: String {
             switch self {
             case .account: "Account"
             case .general: "General"
+            case .calendar: "Calendar"
             case .notch: "Notch"
             case .eyes: "Blink's Eyes"
             case .ai: "AI"
@@ -25,6 +26,7 @@ struct UserSettings: View {
             switch self {
             case .account: "person.crop.circle"
             case .general: "gearshape"
+            case .calendar: "calendar"
             case .notch: "rectangle.topthird.inset.filled"
             case .eyes: "eyes"
             case .ai: "sparkles"
@@ -51,6 +53,7 @@ struct UserSettings: View {
                 switch app.needsAccount ? .account : page {
                 case .account: AccountPage()
                 case .general: GeneralPage()
+                case .calendar: CalendarsPage()
                 case .notch: NotchPage()
                 case .eyes: EyesPage()
                 case .ai: AIPage()
@@ -313,6 +316,31 @@ private struct PermissionsPage: View {
     var body: some View {
         Form {
             Section {
+                LabeledContent("Calendar and Reminders") {
+                    Button("Open System Settings") { openPrivacy("Privacy_Calendars") }
+                }
+                LabeledContent("Microphone, for dictation") {
+                    Button("Open System Settings") { openPrivacy("Privacy_Microphone") }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private func openPrivacy(_ pane: String) {
+    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(url) }
+}
+
+/// Apple's calendars and reminders, and Google Calendar signed in on this Mac (for its events and Meet calls).
+private struct CalendarsPage: View {
+    @Environment(AppModel.self) private var model
+    @State private var connecting = false
+    @State private var problem: String?
+
+    var body: some View {
+        Form {
+            Section {
                 switch model.calendarAccess {
                 case .granted:
                     LabeledContent("Calendar and Reminders", value: "Allowed")
@@ -322,21 +350,40 @@ private struct PermissionsPage: View {
                     }
                 case .denied:
                     LabeledContent("Calendar and Reminders") {
-                        Button("Open System Settings") { open("Privacy_Calendars") }
+                        Button("Open System Settings") { openPrivacy("Privacy_Calendars") }
                     }
                 }
-                LabeledContent("Microphone, for dictation") {
-                    Button("Open System Settings") { open("Privacy_Microphone") }
-                }
+            } header: {
+                Text("Apple")
             } footer: {
-                Text("Your calendar and reminders stay with Apple. Blink reads them on this Mac and sends nothing to Pexilim.")
+                Text("To-dos you add are saved in Reminders, so they reach your iPhone.")
+            }
+            if GoogleSignIn.client != nil {
+                Section {
+                    if let account = model.googleAccount {
+                        LabeledContent("Connected as", value: account)
+                        Button("Disconnect Google", role: .destructive) {
+                            Task { problem = await model.disconnectGoogle() }
+                        }
+                    } else {
+                        LabeledContent("Google Calendar") {
+                            Button(connecting ? "Waiting for Google…" : "Connect") {
+                                connecting = true
+                                problem = nil
+                                Task { problem = await model.connectGoogleOneClick(); connecting = false }
+                            }
+                            .disabled(connecting)
+                        }
+                    }
+                    if let problem { Text(problem).foregroundStyle(.red) }
+                } header: {
+                    Text("Google")
+                } footer: {
+                    Text("Your Google events show in Today and To-do, and Meet in the bar books Google Meet calls. Google's sign-in stays on this Mac; nothing goes to Pexilim.")
+                }
             }
         }
         .formStyle(.grouped)
-    }
-
-    private func open(_ pane: String) {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(url) }
     }
 }
 
