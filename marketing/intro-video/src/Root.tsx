@@ -1,3 +1,4 @@
+import { BlinkDaylight, DAYLIGHT_FRAMES } from "./BlinkDaylight";
 import { Composition, Folder } from "remotion";
 import { BlinkCut15, BlinkCut30 } from "./BlinkCuts";
 import { BlinkForUsers, FOR_USERS_FRAMES } from "./BlinkForUsers";
@@ -37,6 +38,14 @@ export const RemotionRoot: React.FC = () => {
         fps={60}
         width={1080}
         height={1920}
+      />
+      <Composition
+        id="BlinkDaylight"
+        component={BlinkDaylight}
+        durationInFrames={DAYLIGHT_FRAMES}
+        fps={60}
+        width={1920}
+        height={1080}
       />
       <Folder name="Cuts">
         <Composition
