@@ -109,6 +109,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task {
                 await model.load()
                 if model.needsAccount || !UserDefaults.standard.bool(forKey: "user.onboarding.done") { showOnboarding() }
+                #if NOTCH_EDITION
+                let defaults = UserDefaults.standard
+                if let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+                    let note = UpdateNotice.text(last: defaults.string(forKey: "user.lastVersion"), current: current,
+                                                 onboarded: defaults.bool(forKey: "user.onboarding.done"))
+                    defaults.set(current, forKey: "user.lastVersion")
+                    if let note { model.announce(note) }
+                }
+                #endif
                 #if DEBUG
                 // Looking at the open notch without a click: `open … --args -BlinkOpenNotch -notch.tab tasks`.
                 if ProcessInfo.processInfo.arguments.contains("-BlinkOpenNotch") { showNotch() }

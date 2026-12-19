@@ -1815,3 +1815,12 @@ extension Tokens {
         #expect(ProTrial.daysLeft(accountCreated: start, now: start.addingTimeInterval(30 * 86_400)) == 0)
     }
 }
+
+@Suite struct UpdateNoticeTests {
+    @Test func peeksOnlyAfterAnUpdate() {
+        #expect(UpdateNotice.text(last: "0.4", current: "0.5", onboarded: true) == "Blink updated to 0.5")
+        #expect(UpdateNotice.text(last: "0.5", current: "0.5", onboarded: true) == nil)
+        #expect(UpdateNotice.text(last: nil, current: "0.5", onboarded: true) == "Blink updated to 0.5") // from 0.3/0.4
+        #expect(UpdateNotice.text(last: nil, current: "0.5", onboarded: false) == nil) // a new install
+    }
+}

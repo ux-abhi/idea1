@@ -25,9 +25,9 @@ export default function InstallPage() {
 
         <h2>Install</h2>
         <ol className="steps-doc">
-          <li><b>Download.</b>Blink for Users.dmg lands in your Downloads folder.</li>
-          <li><b>Drag it into Applications.</b>Open the file and drag Blink for Users onto the Applications folder. Then eject the disk image.</li>
-          <li><b>Open it.</b>Double-click Blink for Users in Applications. It's notarized by Apple, so macOS opens it after one “downloaded from the internet” question.</li>
+          <li><b>Download.</b>Blink.dmg lands in your Downloads folder.</li>
+          <li><b>Drag it into Applications.</b>Open the file and drag Blink onto the Applications folder. Then eject the disk image.</li>
+          <li><b>Open it.</b>Double-click Blink in Applications. It's notarized by Apple, so macOS opens it after one “downloaded from the internet” question.</li>
         </ol>
 
         <h2>Set up</h2>
@@ -43,10 +43,10 @@ export default function InstallPage() {
         <p>To check that your copy is exactly the one we published, open Terminal and run:</p>
         <p><code>shasum -a 256 ~/Downloads/Blink-for-Users.dmg</code></p>
         <p>The result should match this line:</p>
-        <p><code id="dmg-sha">84eb90f108316d36ccfbdee5245bcc8ec13617a22a249a638e208f1ce61c51b8</code></p>
+        <p><code id="dmg-sha">5b37972b87a7bc8a91403e49521f0725f9c9e53ec4b0c6c388292a7ee8cc23a6</code></p>
 
         <h2>Remove Blink</h2>
-        <p>Quit Blink for Users and move it from Applications to the Trash. Your to-dos and notes stay in Apple Reminders and Notes.</p>
+        <p>Quit Blink and move it from Applications to the Trash. Your to-dos and notes stay in Apple Reminders and Notes.</p>
 
         <h2>Need help?</h2>
         <p>Write to <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>.</p>

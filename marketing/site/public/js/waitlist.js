@@ -110,7 +110,7 @@ if (form) {
         a.remove();
         status.className = "wl-status ok";
         status.replaceChildren(`Your download has started. Then confirm ${address} to keep your spot. Didn't start? `,
-          Object.assign(document.createElement("a"), { href: dl, textContent: "Download Blink for Users" }), ".");
+          Object.assign(document.createElement("a"), { href: dl, textContent: "Download Blink" }), ".");
         const coffee = document.querySelector("#coffee-dialog");
         if (coffee?.showModal) setTimeout(() => coffee.showModal(), 1200); // once the download bar is showing
       } else {

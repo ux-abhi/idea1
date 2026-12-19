@@ -10,7 +10,7 @@ set -eu
 cd "$(dirname "$0")/.."
 PROFILE=${NOTARY_PROFILE:-blink-notary}
 if [ "${1:-}" = users ]; then
-  SCHEME="Blink for Users"; NAME="Blink for Users"; FILE=Blink-for-Users; OUT=build/release-users
+  SCHEME="Blink for Users"; NAME=Blink; FILE=Blink-for-Users; OUT=build/release-users
 else
   SCHEME=Blink; NAME=Blink; FILE=Blink; OUT=build/release
 fi
@@ -78,14 +78,16 @@ if [ "$FILE" = Blink-for-Users ]; then
   # Sparkle's feed: the update signed with the key in this Mac's login Keychain (generate_keys --account blink-for-users).
   SIGN=$(find build ~/Library/Developer/Xcode/DerivedData -path '*artifacts/sparkle/Sparkle/bin/sign_update' 2>/dev/null | head -1)
   [ -n "$SIGN" ] || { echo "error: Sparkle's sign_update not found; build the app once in Xcode"; exit 1; }
-  ATTRS=$("$SIGN" --account blink-for-users "$DMG")
+  # The backup key file (git-ignored keys/) signs without a Keychain prompt; else the login Keychain.
+  KEYFILE=../../keys/sparkle-blink-for-users.key
+  if [ -f "$KEYFILE" ]; then ATTRS=$("$SIGN" --ed-key-file "$KEYFILE" "$DMG"); else ATTRS=$("$SIGN" --account blink-for-users "$DMG"); fi
   BUILD=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$APP/Contents/Info.plist")
   MIN=$(/usr/libexec/PlistBuddy -c "Print LSMinimumSystemVersion" "$APP/Contents/Info.plist")
   cat > "$OUT/appcast.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
 <channel>
-<title>Blink for Users</title>
+<title>Blink</title>
 <item>
 <title>Blink $VERSION</title>
 <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
