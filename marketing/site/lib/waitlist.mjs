@@ -2,16 +2,40 @@
 // The waitlist form posts here (same site, so no CORS). This stores the signup on Pexilim's Supabase project, which
 // answers this function alone (it holds MAILER_SECRET) with the confirm and leave links, then emails them through Resend
 // with the key that lives only in the site's secrets (RESEND_KEY, RESEND_FROM). The browser only ever gets "ok" or an error.
-import { confirmEmail, sendMail } from "./_email.mjs";
+import { confirmEmail, sendMail, welcomeEmail } from "./_email.mjs";
 
 const UPSTREAM = process.env.WAITLIST_URL || "https://wjhvqnynjkljiqdmnyhw.supabase.co/functions/v1/waitlist";
 const json = (status, body) => Response.json(body, { status });
 
 const send = (mail) => sendMail([{ to: mail.to, leave: mail.leave, ...confirmEmail(mail.confirm, mail.leave) }]);
+// The current release (README: change it with each release). Old files stay on R2, so an old email's link still works
+// and that copy updates itself.
+export const DOWNLOAD = "https://downloads.blinkk.app/Blink-for-Users-0.5.dmg";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// The confirm page's button: confirms through here so the welcome email (download link) can go out the first time.
+async function confirm(token) {
+  if (typeof token !== "string" || !UUID.test(token)) return json(404, { error: "This link has expired. Join again on the site." });
+  let upstream;
+  try {
+    upstream = await fetch(UPSTREAM, { method: "POST",
+      headers: { "Content-Type": "application/json", "x-blink-mailer": process.env.MAILER_SECRET ?? "" },
+      body: JSON.stringify({ action: "confirm", token }) });
+  } catch {
+    return json(502, { error: "Something went wrong. Try again in a minute." });
+  }
+  const answer = await upstream.json().catch(() => ({}));
+  if (!upstream.ok) return json(upstream.status === 404 ? 404 : 502, { error: answer.error || "Something went wrong. Try again in a minute." });
+  // A failed welcome email doesn't undo the spot: the page starts the download anyway; logged to send by hand.
+  if (answer.welcome && !(await sendMail([{ to: answer.welcome.to, leave: answer.welcome.leave, ...welcomeEmail(DOWNLOAD, answer.welcome.leave) }])))
+    console.error("waitlist: welcome email not sent");
+  return json(200, { ok: true, spot: answer.spot, ...(answer.spot === "early" && { download: DOWNLOAD }) });
+}
 
 export async function POST(request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return json(400, { error: "That doesn't look like an email address." });
+  if (body.action === "confirm") return confirm(body.token);
   let upstream;
   try {
     upstream = await fetch(UPSTREAM, {

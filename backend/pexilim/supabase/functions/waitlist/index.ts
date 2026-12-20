@@ -90,7 +90,17 @@ Deno.serve(async (req) => {
       // Confirms once (a later click never moves the date) and gives an early-access spot if one was asked for and is free.
       const { data: spot, error } = await admin.rpc("confirm_signup", { p_token: action.token });
       if (error) return json(502, { error: "Something went wrong. Try again in a minute." });
-      return spot ? json(200, { ok: true, spot }) : json(404, { error: "This link has expired. Join again on the site." });
+      if (!spot) return json(404, { error: "This link has expired. Join again on the site." });
+      if (spot !== "early") return json(200, { ok: true, spot });
+      // Early access: the confirm page starts the download, so it's counted here. The first time, the site's mailer
+      // (the only caller holding MAILER_SECRET) also gets who to send the welcome email with the download link.
+      // shortcut: two clicks at the same instant could both get the welcome; fine at this size, use an update…returning if seen.
+      const { data: person } = await admin.from("waitlist").select("email, unsubscribe, downloaded_at")
+        .eq("confirm_token", action.token).maybeSingle();
+      if (person) await admin.rpc("note_download", { p_email: person.email });
+      const mailer = sameSecret(req.headers.get("x-blink-mailer"), Deno.env.get("MAILER_SECRET"));
+      const welcome = mailer && person && !person.downloaded_at ? { to: person.email, leave: `${SITE}/leave.html?u=${person.unsubscribe}` } : null;
+      return json(200, { ok: true, spot, welcome });
     }
     const { error } = await admin.from("waitlist").delete().eq("unsubscribe", action.token);
     return error ? json(502, { error: "Something went wrong. Try again in a minute." }) : json(200, { ok: true });
@@ -115,15 +125,11 @@ Deno.serve(async (req) => {
   const consented = signup.wants_early ? { feedback_consent_at: new Date().toISOString() } : {};
   const { data: row, error } = await admin.from("waitlist").insert({ ...signup, ...consented }).select("confirm_token, unsubscribe").maybeSingle();
   if (error && error.code !== "23505") return json(502, { error: "Something went wrong. Try again in a minute." });
-  // Early access answers with the download (site's waitlist.js), new or already listed: count it on the person's row.
-  // A failed count never blocks the signup.
-  if (signup.wants_early) {
-    // Already listed (the waitlist, before early access): now they asked for it and ticked the feedback box too.
-    if (!row) {
-      await admin.from("waitlist").update({ wants_early: true }).eq("email", signup.email);
-      await admin.from("waitlist").update(consented).eq("email", signup.email).is("feedback_consent_at", null);
-    }
-    await admin.rpc("note_download", { p_email: signup.email });
+  // Already listed (the waitlist, before early access): now they asked for it and ticked the feedback box too, so their
+  // confirmation can give them a spot.
+  if (signup.wants_early && !row) {
+    await admin.from("waitlist").update({ wants_early: true }).eq("email", signup.email);
+    await admin.from("waitlist").update(consented).eq("email", signup.email).is("feedback_consent_at", null);
   }
   // A new row: hand the mailer the links to email.
   const links = (r: { confirm_token: string; unsubscribe: string }) =>

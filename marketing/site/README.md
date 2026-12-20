@@ -38,7 +38,7 @@ npx opennextjs-cloudflare build && npx wrangler deploy
 | `public/css/site.css` | All styles. Bands set `--bg/--fg/--muted/--link` via `.light`, `.mist`, `.dark`; mood colours from `design/tokens.json` are fills only (no purple or indigo) |
 | `public/js/main.js` | Eyes, hero lid and notch scroll, demos, showcase tabs, GSAP reveals |
 | `public/assets/` | Eyes exported from the app, favicon, the web film and its poster, fonts |
-| Download | Blink for Users' DMG lives in Cloudflare R2 (`BLINK_DOWNLOAD_URL` in `public/js/config.js`), not here |
+| Download | Blink for Users' DMG lives in Cloudflare R2 (`DOWNLOAD` in `lib/waitlist.mjs`), not here |
 
 ## Before going live
 
@@ -46,7 +46,7 @@ npx opennextjs-cloudflare build && npx wrangler deploy
   `apps/Blink/scripts/release.sh users`, then from this folder upload three files to R2 (`--remote`):
   `Blink-for-Users-<version>.dmg` (what Sparkle installs), `Blink-for-Users.dmg` (the site's download) and
   `appcast.xml` (with `--cache-control no-cache`, so installed copies see the new version at once). Put the DMG's
-  `shasum -a 256` in `app/install/page.jsx` (id `dmg-sha`), point `public/js/config.js` at the versioned DMG (Cloudflare
+  `shasum -a 256` in `app/install/page.jsx` (id `dmg-sha`), point `DOWNLOAD` in `lib/waitlist.mjs` at the versioned DMG (Cloudflare
   can keep serving an old copy of the fixed name), and deploy. Updates are signed with the Sparkle key in the
   release Mac's login Keychain (account `blink-for-users`): without it no installed copy accepts an update, so back it up
   (`generate_keys --account blink-for-users -x <file>`) somewhere safe.

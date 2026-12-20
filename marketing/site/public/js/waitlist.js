@@ -14,10 +14,6 @@ export function waitlistResult(status, body) {
 }
 
 // The download an early-access signup starts at once: only an https link, and never for the plain waitlist.
-export function downloadFor(early, url) {
-  return early && typeof url === "string" && url.startsWith("https://") ? url : null;
-}
-
 // Checks before sending. Returns the field to fix and what to say, or null.
 export function checkInput(email, consent, early = false, feedback = false) {
   if (!EMAIL.test(email)) return { field: "email", text: email ? "Enter an email address like you@example.com." : "Enter your email address." };
@@ -101,32 +97,12 @@ if (form) {
 
     if (result.ok) {
       form.classList.add("done");
-      const dl = downloadFor(early, window.BLINK_DOWNLOAD_URL);
-      if (dl) {
-        // The browser keeps this page and saves the file (the server sends it as an attachment).
-        const a = Object.assign(document.createElement("a"), { href: dl, download: "" });
-        document.body.append(a);
-        a.click();
-        a.remove();
-        status.className = "wl-status ok";
-        status.replaceChildren(`Your download has started. Then confirm ${address} to keep your spot. Didn't start? `,
-          Object.assign(document.createElement("a"), { href: dl, textContent: "Download Blink" }), ".");
-        const coffee = document.querySelector("#coffee-dialog");
-        if (coffee?.showModal) setTimeout(() => coffee.showModal(), 1200); // once the download bar is showing
-      } else {
-        say(`Almost there. Check ${address} and confirm your email${early ? " to claim your spot" : ""}.`, "ok");
-      }
+      // The download waits for the confirmation: confirming on the Mac starts it, and the welcome email carries the link.
+      say(`Almost there. Check ${address} and confirm your email${early ? " to get Blink" : ""}.`, "ok");
       status.tabIndex = -1;
       status.focus(); // the button it replaced is gone
     } else {
       say(result.text, "error");
     }
   });
-}
-
-// The thank-you after a download: closes on its button, Esc, or a click outside the card.
-const coffee = typeof document !== "undefined" && document.querySelector("#coffee-dialog");
-if (coffee) {
-  coffee.querySelector("#coffee-close")?.addEventListener("click", () => coffee.close());
-  coffee.addEventListener("click", (e) => { if (e.target === coffee) coffee.close(); });
 }
