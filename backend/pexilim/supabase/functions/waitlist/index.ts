@@ -115,6 +115,16 @@ Deno.serve(async (req) => {
   const consented = signup.wants_early ? { feedback_consent_at: new Date().toISOString() } : {};
   const { data: row, error } = await admin.from("waitlist").insert({ ...signup, ...consented }).select("confirm_token, unsubscribe").maybeSingle();
   if (error && error.code !== "23505") return json(502, { error: "Something went wrong. Try again in a minute." });
+  // Early access answers with the download (site's waitlist.js), new or already listed: count it on the person's row.
+  // A failed count never blocks the signup.
+  if (signup.wants_early) {
+    // Already listed (the waitlist, before early access): now they asked for it and ticked the feedback box too.
+    if (!row) {
+      await admin.from("waitlist").update({ wants_early: true }).eq("email", signup.email);
+      await admin.from("waitlist").update(consented).eq("email", signup.email).is("feedback_consent_at", null);
+    }
+    await admin.rpc("note_download", { p_email: signup.email });
+  }
   // A new row: hand the mailer the links to email.
   const links = (r: { confirm_token: string; unsubscribe: string }) =>
     ({ to: signup.email, confirm: `${SITE}/confirm.html?t=${r.confirm_token}`, leave: `${SITE}/leave.html?u=${r.unsubscribe}` });
