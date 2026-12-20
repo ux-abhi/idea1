@@ -3,6 +3,7 @@ import { preload } from "react-dom";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import PageScripts from "@/components/PageScripts";
+import SupportCard from "@/components/SupportCard";
 
 export const metadata = {
   title: "Blink: the free MacBook notch app for your day",
@@ -378,7 +379,7 @@ export default function Home() {
                     </div>
                   </div>
                   <b>Download and open Blink.</b>
-                  <span>Confirm your email and Blink downloads. Drag it to Applications and open it.</span>
+                  <span>The download starts as soon as you get early access. Drag Blink to Applications and open it.</span>
                 </li>
                 <li className="step">
                   <div className="step-art art-server" aria-hidden="true">
@@ -411,7 +412,7 @@ export default function Home() {
           <div className="wrap faq-grid">
             <div className="head"><h2 id="faq-title">Questions.</h2><p className="sub">Something missing? Write to <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>.</p></div>
             <div className="faq">
-              <details><summary>When can I get it?</summary><p>Blink is opening to the first 100 people. <a href="#waitlist">Get early access</a>, and once those spots are taken, join the waitlist and we'll email you when we let more people in.</p></details>
+              <details><summary>When can I get it?</summary><p>Blink is opening to the first 100 people. <a href="#waitlist">Get early access</a>, and once those spots are taken, join the waitlist and confirm your email to get Blink.</p></details>
               <details><summary>What does it cost?</summary><p>Nothing. Blink is free during early access, every feature, with no card. If that ever changes, we'll tell you by email well before, and what you use today stays free. If you enjoy it, you can <a href="https://buymeacoffee.com/uxabhi" rel="noopener">buy me a coffee</a>.</p></details>
               <details><summary>Which Macs does it run on?</summary><p>MacBooks with a notch, running macOS 26 or later.</p></details>
               <details><summary>What if I lose my Mac?</summary><p>Your to-dos are in Apple Reminders, your notes in Apple Notes and your meetings in your calendars, so iCloud and Google keep them. Sign in on a new Mac and they're back in the notch. Habits and Pocket stay on the Mac they were made on.</p></details>
@@ -429,7 +430,7 @@ export default function Home() {
             <div className="end-eyes eyes-look" aria-hidden="true"><img src="/assets/eyes-idle.png" alt="" width="320" height="160" /></div>
             <h2 id="waitlist-title">Get early access.</h2>
             {/* waitlist.js swaps these when the 100 spots are gone (or keeps the early copy if the count can't load). */}
-            <p className="sub" id="wl-sub" data-full="All 100 early spots are taken. Join the waitlist and we'll write as soon as we let more people in.">Blink opens to the first 100 people. Try it on your Mac and tell us what you think.</p>
+            <p className="sub" id="wl-sub" data-full="All 100 early spots are taken. Join the waitlist, confirm your email, and Blink is yours.">Blink opens to the first 100 people. Try it on your Mac and tell us what you think.</p>
             <p className="wl-spots" id="wl-spots" aria-live="polite"></p>
 
             <form className="waitlist" id="waitlist-form" noValidate>
@@ -449,11 +450,12 @@ export default function Home() {
                 <input id="wl-feedback" name="feedback" type="checkbox" aria-describedby="wl-status" />
                 <label htmlFor="wl-feedback">I'll try Blink and share honest feedback, and you may ask me for a short review.</label>
               </div>
-              <p className="wl-fine">We keep your email, when you joined and what you agreed to. Nothing else. <a href="/privacy#waitlist">How we handle it</a>.</p>
+              <p className="wl-fine">We keep your email, when you joined, what you agreed to and when you downloaded. Nothing else. <a href="/privacy#waitlist">How we handle it</a>.</p>
               <button className="btn wl-submit" type="submit" id="wl-submit">Get early access</button>
               <p className="wl-status" id="wl-status" role="status" aria-live="polite"></p>
               <noscript><p className="wl-status">This form needs JavaScript. To join, email <a href="mailto:hello@blinkk.app">hello@blinkk.app</a>.</p></noscript>
             </form>
+            <SupportCard />
 
           </div>
         </section>

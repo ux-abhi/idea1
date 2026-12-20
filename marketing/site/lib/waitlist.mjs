@@ -8,12 +8,17 @@ const UPSTREAM = process.env.WAITLIST_URL || "https://wjhvqnynjkljiqdmnyhw.supab
 const json = (status, body) => Response.json(body, { status });
 
 const send = (mail) => sendMail([{ to: mail.to, leave: mail.leave, ...confirmEmail(mail.confirm, mail.leave) }]);
+// The welcome email with the download link; a failed one is logged, never undoes the spot (the page starts the download).
+async function welcome(person) {
+  if (person && !(await sendMail([{ to: person.to, leave: person.leave, ...welcomeEmail(DOWNLOAD, person.leave) }])))
+    console.error("waitlist: welcome email not sent");
+}
 // The current release (README: change it with each release). Old files stay on R2, so an old email's link still works
 // and that copy updates itself.
 export const DOWNLOAD = "https://downloads.blinkk.app/Blink-for-Users-0.5.dmg";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// The confirm page's button: confirms through here so the welcome email (download link) can go out the first time.
+// The confirm page's button (the waitlist, after the 100): confirms through here so the welcome email can go out.
 async function confirm(token) {
   if (typeof token !== "string" || !UUID.test(token)) return json(404, { error: "This link has expired. Join again on the site." });
   let upstream;
@@ -26,10 +31,9 @@ async function confirm(token) {
   }
   const answer = await upstream.json().catch(() => ({}));
   if (!upstream.ok) return json(upstream.status === 404 ? 404 : 502, { error: answer.error || "Something went wrong. Try again in a minute." });
-  // A failed welcome email doesn't undo the spot: the page starts the download anyway; logged to send by hand.
-  if (answer.welcome && !(await sendMail([{ to: answer.welcome.to, leave: answer.welcome.leave, ...welcomeEmail(DOWNLOAD, answer.welcome.leave) }])))
-    console.error("waitlist: welcome email not sent");
-  return json(200, { ok: true, spot: answer.spot, ...(answer.spot === "early" && { download: DOWNLOAD }) });
+  // Confirmed: Blink downloads, spot or not (the 100 is a counter, not a gate).
+  await welcome(answer.welcome);
+  return json(200, { ok: true, spot: answer.spot, download: DOWNLOAD });
 }
 
 export async function POST(request) {
@@ -55,6 +59,11 @@ export async function POST(request) {
   if (answer.mail && !(await send(answer.mail))) {
     console.error("waitlist: confirmation email not sent");
     return json(502, { error: "We couldn't send your confirmation email. Try again in a minute." });
+  }
+  // One of the first 100: the download starts at once and the welcome email keeps the link.
+  if (answer.download) {
+    await welcome(answer.welcome);
+    return json(200, { ok: true, download: DOWNLOAD });
   }
   return json(200, { ok: true });
 }

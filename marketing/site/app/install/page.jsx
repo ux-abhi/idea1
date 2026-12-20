@@ -19,7 +19,7 @@ export default function InstallPage() {
         <p className="lede">Free, for MacBooks with a notch running macOS 26. It takes about two minutes.</p>
 
         <div className="note" id="waitlist-note">
-          <p><strong>Get it from the early-access form.</strong> Add your email on the home page, then confirm it from the email we send: Blink downloads as soon as you do, and the email keeps the link.</p>
+          <p><strong>Get it from the early-access form.</strong> Add your email on the home page and the download starts right away. We also email you the link.</p>
           <div className="cta-row"><a className="btn" href="/#waitlist">Get early access</a></div>
         </div>
 

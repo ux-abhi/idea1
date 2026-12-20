@@ -17,21 +17,16 @@
         body: JSON.stringify({ action: button.dataset.action, token }) });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.ok) {
-        status.textContent = body.spot === "early" && button.dataset.doneEarly ? button.dataset.doneEarly : button.dataset.done;
+        status.textContent = button.dataset.done;
         button.hidden = true;
-        // A spot: Blink downloads now (the server sends it as an attachment, so this page stays).
-        if (body.spot === "early" && typeof body.download === "string" && body.download.startsWith("https://")) {
+        // Confirmed: Blink downloads now (the server sends it as an attachment, so this page stays).
+        if (typeof body.download === "string" && body.download.startsWith("https://")) {
           const a = Object.assign(document.createElement("a"), { href: body.download, download: "" });
           document.body.append(a);
           a.click();
           a.remove();
           status.append(" Didn't start? ", Object.assign(document.createElement("a"), { href: body.download, textContent: "Download Blink" }), ".");
-          const coffee = document.querySelector("#coffee-dialog");
-          if (coffee?.showModal) {
-            coffee.querySelector("#coffee-close")?.addEventListener("click", () => coffee.close());
-            coffee.addEventListener("click", (e) => { if (e.target === coffee) coffee.close(); });
-            setTimeout(() => coffee.showModal(), 1200); // once the download bar is showing
-          }
+          document.dispatchEvent(new Event("blink:downloaded")); // the Support Blink thank-you (coffee.js)
         }
         // Confirmed: offer the five quick questions, with the same code (it proves who's answering).
         const cta = document.getElementById("survey-cta");

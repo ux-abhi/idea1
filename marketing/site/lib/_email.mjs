@@ -102,9 +102,9 @@ export function confirmEmail(confirmUrl, unsubscribeUrl) {
   return {
     subject: "Confirm your email to get Blink",
     ...layout({
-      preheader: "One tap, then Blink downloads.",
+      preheader: "One tap, then Blink is yours.",
       title: "You're almost in.",
-      line: "Confirm it's you. If a spot is free, it's yours and Blink downloads right away. Best opened on your Mac.",
+      line: "Confirm it's you and Blink downloads right away. Best opened on your Mac.",
       button: { label: "Confirm and get Blink", url: confirmUrl },
       pills: [["#0a84ff", "Ask from your notch"], ["#30d158", "Habits and to-dos"], ["#63e6e2", "A clipboard that remembers"]],
       unsubscribe: unsubscribeUrl,
@@ -112,16 +112,16 @@ export function confirmEmail(confirmUrl, unsubscribeUrl) {
   };
 }
 
-/** After confirming with a spot free: the download link to keep (they may have confirmed on a phone). */
+/** Once someone is in (an early spot, or confirmed from the waitlist): the download link to keep. */
 export function welcomeEmail(downloadUrl, unsubscribeUrl) {
   return {
     subject: "Welcome to Blink early access",
     ...layout({
       preheader: "Your download link, and how to set up Blink in 2 minutes.",
       title: "Welcome to Blink.",
-      line: "You're one of the first 100. Download Blink on your Mac, drag it to Applications and open it. Setup takes about 2 minutes. Reply to this email any time: we read every one.",
+      line: "Thanks for joining early. Download Blink on your Mac, drag it to Applications and open it: setup takes about 2 minutes. Reply to this email any time, we read every one.",
       button: { label: "Download Blink for Mac", url: downloadUrl },
-      pills: [["#0a84ff", "Free for early access"], ["#30d158", "Setup in 2 minutes"], ["#ff9f0a", "Your feedback shapes it"]],
+      pills: [["#0a84ff", "Free"], ["#30d158", "Setup in 2 minutes"], ["#ff9f0a", "Your feedback shapes it"]],
       unsubscribe: unsubscribeUrl,
     }),
   };

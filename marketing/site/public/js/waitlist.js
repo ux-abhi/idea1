@@ -6,14 +6,17 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // What the form says, given the server's reply. body is the parsed JSON, or null.
 export function waitlistResult(status, body) {
-  if (status === 200 && body?.ok === true) return { ok: true };
+  if (status === 200 && body?.ok === true) {
+    // One of the first 100: the download starts at once (only from an https link).
+    const download = typeof body.download === "string" && body.download.startsWith("https://") ? body.download : null;
+    return download ? { ok: true, download } : { ok: true };
+  }
   const said = typeof body?.error === "string" && body.error.length <= 160 ? body.error : "";
   if (status === 429) return { ok: false, text: said || "Too many tries. Wait a minute, then try again." };
   if (status === 400) return { ok: false, text: said || "Check your email address and try again." };
   return { ok: false, text: "Couldn't reach the waitlist. Try again, or email hello@blinkk.app." };
 }
 
-// The download an early-access signup starts at once: only an https link, and never for the plain waitlist.
 // Checks before sending. Returns the field to fix and what to say, or null.
 export function checkInput(email, consent, early = false, feedback = false) {
   if (!EMAIL.test(email)) return { field: "email", text: email ? "Enter an email address like you@example.com." : "Enter your email address." };
@@ -97,8 +100,20 @@ if (form) {
 
     if (result.ok) {
       form.classList.add("done");
-      // The download waits for the confirmation: confirming on the Mac starts it, and the welcome email carries the link.
-      say(`Almost there. Check ${address} and confirm your email${early ? " to get Blink" : ""}.`, "ok");
+      if (result.download) {
+        // The browser keeps this page and saves the file (the server sends it as an attachment).
+        const a = Object.assign(document.createElement("a"), { href: result.download, download: "" });
+        document.body.append(a);
+        a.click();
+        a.remove();
+        status.className = "wl-status ok";
+        status.replaceChildren(`You're in. Blink is downloading, and we've emailed the link to ${address}. Didn't start? `,
+          Object.assign(document.createElement("a"), { href: result.download, textContent: "Download Blink" }), ".");
+        document.dispatchEvent(new Event("blink:downloaded")); // the Support Blink thank-you (coffee.js)
+      } else {
+        // The waitlist: confirming the email gives the download.
+        say(`Almost there. Check ${address} and confirm your email to get Blink.`, "ok");
+      }
       status.tabIndex = -1;
       status.focus(); // the button it replaced is gone
     } else {

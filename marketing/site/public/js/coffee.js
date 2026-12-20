@@ -53,3 +53,13 @@ for (const el of document.querySelectorAll("[data-coffee]")) {
     open(el.getAttribute("href") || "https://buymeacoffee.com/uxabhi");
   });
 }
+
+// The thank-you once Blink starts downloading (waitlist.js, waitlist-link.js): a card, never a gate. Closes on its
+// button, Esc, or a click outside it.
+document.addEventListener("blink:downloaded", () => {
+  const card = document.querySelector("#coffee-dialog");
+  if (!card?.showModal) return;
+  card.querySelector("#coffee-close")?.addEventListener("click", () => card.close());
+  card.addEventListener("click", (e) => { if (e.target === card) card.close(); });
+  setTimeout(() => card.showModal(), 1200); // once the browser's download bar is showing
+});

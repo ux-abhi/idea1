@@ -64,14 +64,22 @@ test("confirming with a spot: the welcome email carries the download, and the pa
   assert.ok(sent.subject.includes("Welcome") && sent.html.includes(DOWNLOAD));
 });
 
-test("confirming without a spot, or again later: no email and no download; a bad code never reaches the server", async () => {
+test("confirming from the waitlist downloads too; a repeat click sends no second welcome; a bad code never reaches the server", async () => {
+  const { DOWNLOAD } = await import("../lib/waitlist.mjs");
   let calls = fakeNetwork({ status: 200, body: { ok: true, spot: "waitlist", welcome: null } });
-  assert.deepEqual(await (await post({ action: "confirm", token: TOKEN })).json(), { ok: true, spot: "waitlist" });
-  assert.equal(calls.length, 1);
-  calls = fakeNetwork({ status: 200, body: { ok: true, spot: "early", welcome: null } });
-  assert.equal((await (await post({ action: "confirm", token: TOKEN })).json()).spot, "early");
+  assert.deepEqual(await (await post({ action: "confirm", token: TOKEN })).json(), { ok: true, spot: "waitlist", download: DOWNLOAD });
   assert.equal(calls.length, 1);
   calls = fakeNetwork({ status: 200, body: {} });
   assert.equal((await post({ action: "confirm", token: "nope" })).status, 404);
   assert.equal(calls.length, 0);
+});
+
+test("one of the first 100: the download starts at once with a welcome email, and no confirm email", async () => {
+  const { DOWNLOAD } = await import("../lib/waitlist.mjs");
+  const calls = fakeNetwork({ status: 200, body: { ok: true, download: true, welcome: { to: "sam@example.com", leave: "https://www.blinkk.app/leave.html?u=def" } } });
+  const res = await post({ email: "sam@example.com", consent: true, early: true, feedback: true, website: "", source: "site" });
+  assert.deepEqual(await res.json(), { ok: true, download: DOWNLOAD });
+  assert.equal(calls.length, 2);
+  const [sent] = JSON.parse(calls[1].init.body);
+  assert.ok(sent.subject.includes("Welcome") && !sent.subject.includes("Confirm"));
 });

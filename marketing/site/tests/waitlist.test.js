@@ -30,3 +30,10 @@ test("early access also needs the feedback box; the waitlist doesn't", () => {
   assert.equal(checkInput("a@b.co", true, true, true), null);
   assert.equal(checkInput("a@b.co", true, false, false), null);
 });
+
+test("only an https download from the server starts one", () => {
+  assert.deepEqual(waitlistResult(200, { ok: true, download: "https://downloads.blinkk.app/Blink-for-Users-0.5.dmg" }),
+    { ok: true, download: "https://downloads.blinkk.app/Blink-for-Users-0.5.dmg" });
+  assert.deepEqual(waitlistResult(200, { ok: true, download: "javascript:alert(1)" }), { ok: true });
+  assert.deepEqual(waitlistResult(200, { ok: true }), { ok: true });
+});

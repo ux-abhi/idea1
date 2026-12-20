@@ -11,6 +11,18 @@ const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE
 const SITE = "https://www.blinkk.app";
 // shortcut: one global limit (signups in the last 10 minutes) instead of per-visitor; add a per-IP hash if it's ever hit.
 const BURST = 100;
+// Someone who is "in": confirmed their email, or got an early-access spot (which needs no confirm step).
+const IN = "confirmed_at.not.is.null,early_access_at.not.is.null";
+
+/** Counts a download on the person's row. The first time, returns who gets the welcome email with the download link,
+ *  but only to the site's mailer (it alone holds MAILER_SECRET and sends mail). */
+// shortcut: two requests at the same instant could both get the welcome; fine at this size, use update…returning if seen.
+async function downloaded(value: string, by: "email" | "confirm_token", mailer: boolean) {
+  const { data: person } = await admin.from("waitlist").select("email, unsubscribe, downloaded_at").eq(by, value).maybeSingle();
+  if (!person) return null;
+  await admin.rpc("note_download", { p_email: person.email });
+  return mailer && !person.downloaded_at ? { to: person.email, leave: `${SITE}/leave.html?u=${person.unsubscribe}` } : null;
+}
 
 Deno.serve(async (req) => {
   const cors = corsFor(req.headers.get("Origin"));
@@ -29,7 +41,7 @@ Deno.serve(async (req) => {
     const given = Object.fromEntries(Object.entries(answer.answers).filter(([, v]) => v !== null && !(Array.isArray(v) && !v.length)));
     if (!Object.keys(given).length) return json(200, { ok: true });
     const { data: person, error: findError } = await admin.from("waitlist").select("id")
-      .eq("confirm_token", answer.token).not("confirmed_at", "is", null).maybeSingle();
+      .eq("confirm_token", answer.token).or(IN).maybeSingle();
     if (findError) return json(502, { error: "Something went wrong. Try again in a minute." });
     if (!person) return expired();
     const { error } = await admin.from("waitlist_answer")
@@ -37,14 +49,14 @@ Deno.serve(async (req) => {
     return error ? json(502, { error: "Something went wrong. Try again in a minute." }) : json(200, { ok: true });
   }
 
-  // The site's daily mailer: people who confirmed 2 to 30 days ago, haven't answered and haven't been asked yet get one
+  // The site's daily mailer: people who are in (confirmed or holding a spot) and joined 2 to 30 days ago, haven't answered and haven't been asked yet get one
   // email asking for the five questions. Marked as asked here, so nobody is ever asked twice.
   if ((body as Record<string, unknown> | null)?.action === "followups") {
     if (!sameSecret(req.headers.get("x-blink-mailer"), Deno.env.get("MAILER_SECRET"))) return json(401, { error: "Not allowed" });
     const day = 86_400_000;
     const { data: due, error } = await admin.from("waitlist").select("id, email, confirm_token, unsubscribe")
-      .is("followup_at", null).not("confirmed_at", "is", null)
-      .lt("confirmed_at", new Date(Date.now() - 2 * day).toISOString()).gt("confirmed_at", new Date(Date.now() - 30 * day).toISOString())
+      .is("followup_at", null).or(IN)
+      .lt("created_at", new Date(Date.now() - 2 * day).toISOString()).gt("created_at", new Date(Date.now() - 30 * day).toISOString())
       .limit(50);
     if (error) return json(502, { error: "Couldn't read the waitlist." });
     const ids = (due ?? []).map((p) => p.id);
@@ -74,7 +86,7 @@ Deno.serve(async (req) => {
   if (action?.kind === "finished") {
     if (!sameSecret(req.headers.get("x-blink-mailer"), Deno.env.get("MAILER_SECRET"))) return json(401, { error: "Not allowed" });
     const { data: person, error: findError } = await admin.from("waitlist").select("id, email, unsubscribe")
-      .eq("confirm_token", action.token).not("confirmed_at", "is", null).maybeSingle();
+      .eq("confirm_token", action.token).or(IN).maybeSingle();
     if (findError) return json(502, { error: "Something went wrong. Try again in a minute." });
     if (!person) return expired();
     // shortcut: only the first Send mails, so a "maybe" changed to "yes" later gets no thank-you (it shows in the table);
@@ -91,15 +103,8 @@ Deno.serve(async (req) => {
       const { data: spot, error } = await admin.rpc("confirm_signup", { p_token: action.token });
       if (error) return json(502, { error: "Something went wrong. Try again in a minute." });
       if (!spot) return json(404, { error: "This link has expired. Join again on the site." });
-      if (spot !== "early") return json(200, { ok: true, spot });
-      // Early access: the confirm page starts the download, so it's counted here. The first time, the site's mailer
-      // (the only caller holding MAILER_SECRET) also gets who to send the welcome email with the download link.
-      // shortcut: two clicks at the same instant could both get the welcome; fine at this size, use an update…returning if seen.
-      const { data: person } = await admin.from("waitlist").select("email, unsubscribe, downloaded_at")
-        .eq("confirm_token", action.token).maybeSingle();
-      if (person) await admin.rpc("note_download", { p_email: person.email });
-      const mailer = sameSecret(req.headers.get("x-blink-mailer"), Deno.env.get("MAILER_SECRET"));
-      const welcome = mailer && person && !person.downloaded_at ? { to: person.email, leave: `${SITE}/leave.html?u=${person.unsubscribe}` } : null;
+      // Confirmed: Blink downloads on the confirm page whether or not a spot was free (the 100 is a counter, not a gate).
+      const welcome = await downloaded(action.token, "confirm_token", sameSecret(req.headers.get("x-blink-mailer"), Deno.env.get("MAILER_SECRET")));
       return json(200, { ok: true, spot, welcome });
     }
     const { error } = await admin.from("waitlist").delete().eq("unsubscribe", action.token);
@@ -119,18 +124,24 @@ Deno.serve(async (req) => {
   if (countError) return json(502, { error: "Something went wrong. Try again in a minute." });
   if ((count ?? 0) >= BURST) return json(429, { error: "Lots of people are joining right now. Try again in a few minutes." });
 
-  // Unconfirmed signups don't linger: a month after joining without confirming, they're gone.
-  await admin.from("waitlist").delete().is("confirmed_at", null).lt("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString());
+  // Unconfirmed waitlist signups don't linger: a month after joining without confirming, they're gone. Spot holders stay.
+  await admin.from("waitlist").delete().is("confirmed_at", null).is("early_access_at", null).lt("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString());
 
   const consented = signup.wants_early ? { feedback_consent_at: new Date().toISOString() } : {};
   const { data: row, error } = await admin.from("waitlist").insert({ ...signup, ...consented }).select("confirm_token, unsubscribe").maybeSingle();
   if (error && error.code !== "23505") return json(502, { error: "Something went wrong. Try again in a minute." });
-  // Already listed (the waitlist, before early access): now they asked for it and ticked the feedback box too, so their
-  // confirmation can give them a spot.
-  if (signup.wants_early && !row) {
-    await admin.from("waitlist").update({ wants_early: true }).eq("email", signup.email);
-    await admin.from("waitlist").update(consented).eq("email", signup.email).is("feedback_consent_at", null);
+  // Early access while spots are left: the spot, the download and a welcome email at once, no confirm step.
+  if (signup.wants_early) {
+    // Already listed (the waitlist, before early access): now they asked for it and ticked the feedback box too.
+    if (!row) {
+      await admin.from("waitlist").update({ wants_early: true }).eq("email", signup.email);
+      await admin.from("waitlist").update(consented).eq("email", signup.email).is("feedback_consent_at", null);
+    }
+    const { data: spot, error: spotError } = await admin.rpc("claim_spot", { p_email: signup.email });
+    if (spotError) return json(502, { error: "Something went wrong. Try again in a minute." });
+    if (spot) return json(200, { ok: true, download: true, welcome: await downloaded(signup.email, "email", mailer) });
   }
+  // The waitlist (no spot left, or didn't ask): the confirm email; confirming gives the download.
   // A new row: hand the mailer the links to email.
   const links = (r: { confirm_token: string; unsubscribe: string }) =>
     ({ to: signup.email, confirm: `${SITE}/confirm.html?t=${r.confirm_token}`, leave: `${SITE}/leave.html?u=${r.unsubscribe}` });
